@@ -1,4 +1,4 @@
-test_that("refund fitting works", {
+test_that("fitting works with different methods", {
     library(tidyverse)
     
     sigma_u <- 0.5
@@ -26,6 +26,7 @@ test_that("refund fitting works", {
                          c = 1:n_clusters) %>%
         mutate(eta = (beta_0 + beta_1 * x + u[c]))
 
-    mod_1 <- fit_mod_refund("fpca", data, 1)
+    mod_refund <- fit_mod_refund("fpca", data, 1)
+    mod_gamcat <- fit_mod_gamcat(data, 1)
     
 })

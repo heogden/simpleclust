@@ -28,6 +28,7 @@ find_data_refund <- function(data) {
 fit_mod_refund <- function(method, data, k = NA) {
     data_refund <- find_data_refund(data)
     t <- data_refund$t
+
     frm <- switch(method, 
                   "spline" = formula(y ~ s(c, bs = "re")),
                   "fpca" = formula(y ~ pcre(id = c, efunctions = ef, evalues = ev, yind = t)),
@@ -50,7 +51,9 @@ fit_mod_refund <- function(method, data, k = NA) {
         ev <- fpce$evalues
     }
 
-    refund::pffr(frm, yind = t, data = data_refund$data, ydata = data_refund$ydata)
+    k_yindex <- ifelse(is.na(k), 5, k)
+    refund::pffr(frm, yind = t, data = data_refund$data, ydata = data_refund$ydata,
+                 bs.yindex = list(bs = "ps", k = k_yindex, m = c(2, 1)))
 }
 
 #' @export

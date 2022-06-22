@@ -28,11 +28,15 @@ test_that("fitting works with different methods", {
 
     mod_refund <- fit_mod_refund("fpca", data, 1)
     mod_gamcat <- fit_mod_gamcat(data, 1)
+    mod_gfpca <- fit_mod_gfpca("vb", data, 1)
+    mod_gfpca_z_post <- fit_mod_gfpca("vb", data, 1, keep_z_post = TRUE)
+    expect_gt(object.size(mod_gfpca_z_post), 10 * object.size(mod_gfpca))
 
     pred_data <- eta_data %>%
             group_by(c) %>%
         mutate(eta_hat_refund = predict_eta_refund(mod_refund, c[1], x),
                eta_hat_gamcat = predict_eta_gamcat(mod_gamcat, c[1], x))
+
     
 })
 

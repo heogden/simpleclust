@@ -23,6 +23,7 @@ find_data_refund <- function(data) {
 }
 
 
+
 #' @param method the method to use for model fitting, either "spline" or "fpca"
 #' @export
 fit_mod_refund <- function(method, data, k = NA) {
@@ -52,14 +53,28 @@ fit_mod_refund <- function(method, data, k = NA) {
     }
 
     k_yindex <- ifelse(is.na(k), 5, k)
-    refund::pffr(frm, yind = t, data = data_refund$data, ydata = data_refund$ydata,
-                 bs.yindex = list(bs = "ps", k = k_yindex, m = c(2, 1)))
+    mod <- refund::pffr(frm, yind = t, data = data_refund$data, ydata = data_refund$ydata,
+                        bs.yindex = list(bs = "ps", k = k_yindex, m = c(2, 1)))
+    mod_ext <- list(mod = mod, ef = ef)
 }
 
 #' @export
 predict_eta_refund <- function(mod, c, x) {
-    eval_points <- mod$pffr$yind
-    eta_eval_points <- predict(mod, newdata = data.frame(c = as.integer(c)))
+    eval_points <- mod$mod$pffr$yind
+    eta_eval_points <- predict(mod$mod, newdata = data.frame(c = as.integer(c)))
     eta_fun <- stats::splinefun(eval_points, eta_eval_points)
     eta_fun(x)     
 }
+
+delta_i_fpca <- function(i, x, mod) {
+    x_grid <- mod$mod$pffr$pcreterms$"pcre(id = c, efunctions = ef, evalues = ev, yind = t)"$yind
+    ef <- mod$ef
+    splinefun(x_grid, ef[,i])(x)
+}
+
+#' @export
+delta_hat_fpca <- function(x, mod) {
+    k <- ncol(mod$ef)
+    Reduce(cbind, lapply(1:k, delta_i_fpca, x = x, mod = mod))
+}
+

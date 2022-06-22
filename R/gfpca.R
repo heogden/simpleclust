@@ -4,10 +4,17 @@ find_data_gfpca <- function(data) {
 
 #' @param method the method to use for model fitting, either "sampling" or "vb"
 #' @export
-fit_mod_gfpca <- function(method, data, npc, iter = 1000, warmup = 400) {
+fit_mod_gfpca <- function(method, data, npc, iter = 1000, warmup = 400,
+                          keep_z_post = FALSE) {
     data_gfpca <- find_data_gfpca(data)
-    gfpca2::gfpca_Bayes(data = data_gfpca, npc = npc, family = "normal",
-                        method = method, iter = iter, warmup = warmup)
+    mod <- gfpca2::gfpca_Bayes(data = data_gfpca, npc = npc, family = "normal",
+                               method = method, iter = iter, warmup = warmup)
+    if(keep_z_post) {
+        result <- mod
+    } else {
+        result <- mod[names(mod) != "z.post"]
+    }
+    result
 }
 
 #' @export

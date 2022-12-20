@@ -26,8 +26,7 @@ test_that("fitting works with different methods", {
                          c = 1:n_clusters) %>%
         mutate(eta = (beta_0 + beta_1 * x + u[c]))
 
-    mod_fdapace <- fit_mod_fdapace(data, 1)
-    mod_fdapace_FVE <- fit_mod_fdapace(data, NA)
+    mod_fdapace <- fit_mod_fdapace(data, 1, methodBwMu = "GCV", methodBwCov = "GCV")
     mod_refund <- fit_mod_refund("fpca", data, 1)
     mod_gamcat <- fit_mod_gamcat(data, 1)
     mod_gfpca <- fit_mod_gfpca("vb", data, 1)
@@ -51,6 +50,12 @@ test_that("fitting works with different methods", {
     #' fdapace does better than refund here
     #' gamcat does better than either other approach
 
+    pred_data_l %>%
+        filter(c == 1) %>%
+        ggplot() + 
+        geom_line(aes(x = x, y = eta_hat)) +
+        geom_line(aes(x = x, y = eta), linetype = "dashed") +
+        facet_wrap(~method)
     
 })
 

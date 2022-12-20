@@ -1,8 +1,11 @@
 #' @export
-fit_mod_fdapace <- function(data) {
+fit_mod_fdapace <- function(data, k = NA) {
     fdapace_data <- fdapace::MakeFPCAInputs(IDs = data$c, tVec = data$x, yVec = data$y,
                                             sort = TRUE, deduplicate = TRUE)
-    fdapace::FPCA(Ly = fdapace_data$Ly, Lt = fdapace_data$Lt)
+    FVEthreshold <- ifelse(is.na(k), 0.95, 1)
+    maxK <- ifelse(is.na(k), 20, k)
+    fdapace::FPCA(Ly = fdapace_data$Ly, Lt = fdapace_data$Lt,
+                  optns = list(FVEthreshold = FVEthreshold, maxK = maxK))
 }
 
 #' @export

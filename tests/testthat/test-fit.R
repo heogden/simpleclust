@@ -26,7 +26,8 @@ test_that("fitting works with different methods", {
                          c = 1:n_clusters) %>%
         mutate(eta = (beta_0 + beta_1 * x + u[c]))
 
-    mod_fdapace <- fit_mod_fdapace(data)
+    mod_fdapace <- fit_mod_fdapace(data, 1)
+    mod_fdapace_FVE <- fit_mod_fdapace(data, NA)
     mod_refund <- fit_mod_refund("fpca", data, 1)
     mod_gamcat <- fit_mod_gamcat(data, 1)
     mod_gfpca <- fit_mod_gfpca("vb", data, 1)

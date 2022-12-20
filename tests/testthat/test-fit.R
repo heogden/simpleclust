@@ -26,6 +26,7 @@ test_that("fitting works with different methods", {
                          c = 1:n_clusters) %>%
         mutate(eta = (beta_0 + beta_1 * x + u[c]))
 
+    mod_fdapace <- fit_mod_fdapace(data)
     mod_refund <- fit_mod_refund("fpca", data, 1)
     mod_gamcat <- fit_mod_gamcat(data, 1)
     mod_gfpca <- fit_mod_gfpca("vb", data, 1)
@@ -34,8 +35,20 @@ test_that("fitting works with different methods", {
 
     pred_data <- eta_data %>%
             group_by(c) %>%
-        mutate(eta_hat_refund = predict_eta_refund(mod_refund, c[1], x),
+        mutate(eta_hat_fdapace = predict_eta_fdapace(mod_fdapace, c[1], x),
+               eta_hat_refund = predict_eta_refund(mod_refund, c[1], x),
                eta_hat_gamcat = predict_eta_gamcat(mod_gamcat, c[1], x))
+
+    
+    pred_data_l <- pred_data %>%
+        pivot_longer(starts_with("eta_hat"), names_to = "method", names_prefix = "eta_hat_", values_to = "eta_hat") 
+
+    pred_data_l %>%
+        mutate(SE = (eta_hat - eta)^2) %>%
+        group_by(method) %>%
+        summarise(MSE = mean(SE))
+    #' fdapace does better than refund here
+    #' gamcat does better than either other approach
 
     
 })

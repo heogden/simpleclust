@@ -55,7 +55,11 @@ fit_mod_refund <- function(method, data, k = NA) {
     k_yindex <- ifelse(is.na(k), 5, k)
     mod <- refund::pffr(frm, yind = t, data = data_refund$data, ydata = data_refund$ydata,
                         bs.yindex = list(bs = "ps", k = k_yindex, m = c(2, 1)))
-    mod_ext <- list(mod = mod, ef = ef)
+    if(method == "fpca") 
+        mod_ext <- list(mod = mod, ef = ef)
+    else
+        mod_ext <- list(mod = mod)
+    mod_ext
 }
 
 #' @export

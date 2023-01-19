@@ -2,9 +2,11 @@
 
 export(delta_hat_fpca)
 export(delta_hat_gfpca)
+export(fit_mod_fdapace)
 export(fit_mod_gamcat)
 export(fit_mod_gfpca)
 export(fit_mod_refund)
+export(predict_eta_fdapace)
 export(predict_eta_gamcat)
 export(predict_eta_gfpca)
 export(predict_eta_refund)

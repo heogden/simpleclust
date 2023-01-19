@@ -26,9 +26,15 @@ test_that("fitting works with different methods", {
                          c = 1:n_clusters) %>%
         mutate(eta = (beta_0 + beta_1 * x + u[c]))
 
-    mod_fdapace <- fit_mod_fdapace(data, 1, methodBwMu = "GCV", methodBwCov = "GCV")
+    mod_fdapace_1 <- fit_mod_fdapace(data, 1)
+    mod_fdapace <- fit_mod_fdapace(data)
+    #mod_fdapace_AIC <- fit_mod_fdapace(data, optns = list(methodSelectK = "AIC"))
+    #mod_fdapace_BIC <- fit_mod_fdapace(data, optns = list(methodSelectK = "BIC"))
+    #' AIC and BIC both select one component here, same as mod_fdapace_1
+    
     mod_refund <- fit_mod_refund("fpca", data, 1)
     mod_gamcat <- fit_mod_gamcat(data, 1)
+    
     mod_gfpca <- fit_mod_gfpca("vb", data, 1)
     mod_gfpca_z_post <- fit_mod_gfpca("vb", data, 1, keep_z_post = TRUE)
     expect_gt(object.size(mod_gfpca_z_post), 10 * object.size(mod_gfpca))
@@ -36,6 +42,7 @@ test_that("fitting works with different methods", {
     pred_data <- eta_data %>%
             group_by(c) %>%
         mutate(eta_hat_fdapace = predict_eta_fdapace(mod_fdapace, c[1], x),
+               eta_hat_fdapace_1 = predict_eta_fdapace(mod_fdapace_1, c[1], x),
                eta_hat_refund = predict_eta_refund(mod_refund, c[1], x),
                eta_hat_gamcat = predict_eta_gamcat(mod_gamcat, c[1], x))
 
@@ -51,7 +58,7 @@ test_that("fitting works with different methods", {
     #' gamcat does better than either other approach
 
     pred_data_l %>%
-        filter(c == 1) %>%
+        filter(c == 11) %>%
         ggplot() + 
         geom_line(aes(x = x, y = eta_hat)) +
         geom_line(aes(x = x, y = eta), linetype = "dashed") +

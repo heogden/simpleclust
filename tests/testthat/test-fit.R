@@ -63,6 +63,10 @@ test_that("fitting works with different methods", {
         geom_line(aes(x = x, y = eta_hat)) +
         geom_line(aes(x = x, y = eta), linetype = "dashed") +
         facet_wrap(~method)
+
+    #' check estimated eigenfunctions
+    curve(-get_efunction(mod_fdapace_1, 1)(x), from = 0, to = 1)
+    abline(h = 1, lty = 2)
     
 })
 

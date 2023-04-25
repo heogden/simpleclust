@@ -34,6 +34,8 @@ test_that("fitting works with different methods", {
     
     mod_refund <- fit_mod_refund("fpca", data, 1)
     mod_gamcat <- fit_mod_gamcat(data, 1)
+
+    mod_flexl <- fit_mod_flexl(data, 1000, 1)
     
     mod_gfpca <- fit_mod_gfpca("vb", data, 1)
     mod_gfpca_z_post <- fit_mod_gfpca("vb", data, 1, keep_z_post = TRUE)
@@ -44,7 +46,8 @@ test_that("fitting works with different methods", {
         mutate(eta_hat_fdapace = predict_eta_fdapace(mod_fdapace, c[1], x),
                eta_hat_fdapace_1 = predict_eta_fdapace(mod_fdapace_1, c[1], x),
                eta_hat_refund = predict_eta_refund(mod_refund, c[1], x),
-               eta_hat_gamcat = predict_eta_gamcat(mod_gamcat, c[1], x))
+               eta_hat_gamcat = predict_eta_gamcat(mod_gamcat, c[1], x),
+               eta_hat_flexl = predict_eta_flexl(mod_flexl[[2]], c[1], x))
 
     
     pred_data_l <- pred_data %>%
@@ -57,16 +60,34 @@ test_that("fitting works with different methods", {
     #' fdapace does better than refund here
     #' gamcat does better than either other approach
 
+    cluster <- 1
+    
     pred_data_l %>%
-        filter(c == 11) %>%
+        filter(c == cluster) %>%
         ggplot() + 
         geom_line(aes(x = x, y = eta_hat)) +
         geom_line(aes(x = x, y = eta), linetype = "dashed") +
+        geom_point(aes(x = x, y = y), data = data %>% filter(c == cluster)) +
         facet_wrap(~method)
 
     #' check estimated eigenfunctions
-    curve(-get_efunction(mod_fdapace_1, 1)(x), from = 0, to = 1)
+    curve(-get_efunction_fdapace(mod_fdapace_1, 1)(x), from = 0, to = 1)
+    curve(get_efunction_gamcat(mod_gamcat, 1)(x), add = TRUE, col = 2)
     abline(h = 1, lty = 2)
+
+    #' RSS
+    data %>%
+        group_by(c) %>%
+        mutate(eta_hat_fdapace_1 = predict_eta_fdapace(mod_fdapace_1, c[1], x)) %>%
+        ungroup() %>%
+        mutate(ss_fdapace_1 = (y - eta_hat_fdapace_1)^2,
+               ss_true = (y - eta)^2) %>%
+        summarise(rss_fdapace_1 = sum(ss_fdapace_1),
+                  rss_true = sum(ss_true))
+    #' so the true (straight line) eta is a better fit
+    #' to the data than the (curve) eta_hat_fdapace_1
+    #' problems in fdapace are not simply overfitting
+        
     
 })
 

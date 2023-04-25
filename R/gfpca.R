@@ -25,6 +25,22 @@ predict_eta_gfpca <- function(mod, c, x) {
     eta_fun(x)
 }
 
+#' @export
+predict_eta_lower_gfpca <- function(mod, c, x) {
+    eval_points <- mod$Yhat$index[mod$Yhat$id==c]
+    eta_eval_points <- mod$Yhat$lower[mod$Yhat$id==c]
+    eta_fun <- stats::splinefun(eval_points, eta_eval_points)
+    eta_fun(x)
+}
+
+#' @export
+predict_eta_upper_gfpca <- function(mod, c, x) {
+    eval_points <- mod$Yhat$index[mod$Yhat$id==c]
+    eta_eval_points <- mod$Yhat$upper[mod$Yhat$id==c]
+    eta_fun <- stats::splinefun(eval_points, eta_eval_points)
+    eta_fun(x)
+}
+
 delta_i_gfpca <- function(i, x, mod) {
     efunctions <- mod$efunctions
     if(!is.matrix(efunctions))

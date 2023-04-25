@@ -7,3 +7,12 @@ fit_mod_gamcat <- function(data, k) {
 predict_eta_gamcat <- function(mod, c, x) {
     gamcat:::predict_gamcat(mod, newdata = list(c = c, x = x))
 }
+
+
+#' @export
+get_efunction_gamcat <- function(mod, i) {
+    function(x) {
+        mod$delta(x)[,i]
+    }
+    
+}

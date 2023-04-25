@@ -19,7 +19,7 @@ predict_eta_fdapace <- function(mod, c, x) {
 
 
 #' @export
-get_efunction <- function(mod, i) {
+get_efunction_fdapace <- function(mod, i) {
     x <- mod$workGrid
     delta_i <- mod$phi[, i]
     splinefun(x, delta_i)

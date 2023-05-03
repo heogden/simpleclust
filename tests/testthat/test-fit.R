@@ -35,7 +35,7 @@ test_that("fitting works with different methods", {
     mod_refund <- fit_mod_refund("fpca", data, 1)
     mod_gamcat <- fit_mod_gamcat(data, 1)
 
-    mod_flexl <- fit_mod_flexl(data, 1000, 1)
+    mod_flexl <- fit_mod_flexl(data)
     
     mod_gfpca <- fit_mod_gfpca("vb", data, 1)
     mod_gfpca_z_post <- fit_mod_gfpca("vb", data, 1, keep_z_post = TRUE)
@@ -47,7 +47,7 @@ test_that("fitting works with different methods", {
                eta_hat_fdapace_1 = predict_eta_fdapace(mod_fdapace_1, c[1], x),
                eta_hat_refund = predict_eta_refund(mod_refund, c[1], x),
                eta_hat_gamcat = predict_eta_gamcat(mod_gamcat, c[1], x),
-               eta_hat_flexl = predict_eta_flexl(mod_flexl[[2]], c[1], x))
+               eta_hat_flexl = predict_eta_flexl(mod_flexl, c[1], x))
 
     
     pred_data_l <- pred_data %>%
@@ -58,7 +58,7 @@ test_that("fitting works with different methods", {
         group_by(method) %>%
         summarise(MSE = mean(SE))
     #' fdapace does better than refund here
-    #' gamcat does better than either other approach
+    #' gamcat and flexl do better than either other approach
 
     cluster <- 1
     
@@ -73,6 +73,7 @@ test_that("fitting works with different methods", {
     #' check estimated eigenfunctions
     curve(-get_efunction_fdapace(mod_fdapace_1, 1)(x), from = 0, to = 1)
     curve(get_efunction_gamcat(mod_gamcat, 1)(x), add = TRUE, col = 2)
+    curve(get_efunction_flexl(mod_flexl, 1)(x)/0.408, add = TRUE, col = 3)
     abline(h = 1, lty = 2)
 
     #' RSS

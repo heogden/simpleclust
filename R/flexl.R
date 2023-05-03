@@ -1,6 +1,6 @@
 #' @export
-fit_mod_flexl <- function(data, sp, k, nbasis = 10) {
-    flexl:::fit_given_sp(data, sp, k, nbasis)
+fit_mod_flexl <- function(data, nbasis = 10) {
+    flexl:::fit_flexl(data, nbasis)
 }
 
 #' @export
@@ -10,9 +10,10 @@ predict_eta_flexl <- function(mod, c, x) {
 
 
 #' @export
+#' #' this is not normalised
 get_efunction_flexl <- function(mod, i) {
     function(x) {
-        mod$delta(x)[,i]
+        mod$f(x)[,i]
     }
     
 }

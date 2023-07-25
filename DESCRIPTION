@@ -12,7 +12,6 @@ RoxygenNote: 7.2.2
 Imports: 
     fdapace,
     flexl,
-    gamcat,
     gfpca2
 Suggests: 
     testthat (>= 3.0.0)

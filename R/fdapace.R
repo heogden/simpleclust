@@ -1,5 +1,8 @@
 #' @export
-fit_mod_fdapace <- function(data, k = NA, optns = list()) {
+fit_mod_fdapace <- function(data, k = NA, optns = list(methodBwMu = "GCV",
+                                                       methodBwCov = "GCV",
+                                                       methodSelectK = "BIC",
+                                                       dataType = "Sparse")) {
     fdapace_data <- fdapace::MakeFPCAInputs(IDs = data$c, tVec = data$x, yVec = data$y,
                                             sort = TRUE, deduplicate = TRUE)
     if(!is.na(k))

@@ -9,8 +9,8 @@ predict_eta_flexl <- function(mod, c, x) {
 }
 
 
+#' this is not normalised
 #' @export
-#' #' this is not normalised
 get_efunction_flexl <- function(mod, i) {
     function(x) {
         mod$f(x)[,i]

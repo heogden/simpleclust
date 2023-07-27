@@ -26,11 +26,11 @@ test_that("fitting works with different methods", {
                          c = 1:n_clusters) %>%
         mutate(eta = (beta_0 + beta_1 * x + u[c]))
 
-    mod_fdapace <- fit_mod_fdapace(data)
+    system.time(mod_fdapace <- fit_mod_fdapace(data))
     
-    mod_refund <- fit_mod_refund("fpca", data, 1)
+    system.time(mod_refund <- fit_mod_refund("fpca", data, 1))
 
-    mod_flexl <- fit_mod_flexl(data)
+    system.time(mod_flexl <- fit_mod_flexl(data))
 
     pred_data <- eta_data %>%
             group_by(c) %>%
@@ -47,7 +47,7 @@ test_that("fitting works with different methods", {
         group_by(method) %>%
         summarise(MSE = mean(SE))
     #' fdapace does better than refund here
-    #' gamcat and flexl do better than either other approach
+    #' flexl does better than either other approach
 
     cluster <- 1
     
@@ -60,18 +60,18 @@ test_that("fitting works with different methods", {
         facet_wrap(~method)
 
     #' check estimated eigenfunctions
-    curve(-get_efunction_fdapace(mod_fdapace_1, 1)(x), from = 0, to = 1)
+    curve(-get_efunction_fdapace(mod_fdapace, 1)(x), from = 0, to = 1)
     curve(get_efunction_flexl(mod_flexl, 1)(x)/0.408, add = TRUE, col = 3)
     abline(h = 1, lty = 2)
 
     #' RSS
     data %>%
         group_by(c) %>%
-        mutate(eta_hat_fdapace_1 = predict_eta_fdapace(mod_fdapace_1, c[1], x)) %>%
+        mutate(eta_hat_fdapace = predict_eta_fdapace(mod_fdapace, c[1], x)) %>%
         ungroup() %>%
-        mutate(ss_fdapace_1 = (y - eta_hat_fdapace_1)^2,
+        mutate(ss_fdapace = (y - eta_hat_fdapace)^2,
                ss_true = (y - eta)^2) %>%
-        summarise(rss_fdapace_1 = sum(ss_fdapace_1),
+        summarise(rss_fdapace = sum(ss_fdapace),
                   rss_true = sum(ss_true))
     #' so the true (straight line) eta is a better fit
     #' to the data than the (curve) eta_hat_fdapace_1

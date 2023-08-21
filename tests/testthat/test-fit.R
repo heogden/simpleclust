@@ -67,15 +67,21 @@ test_that("fitting works with different methods", {
     #' RSS
     data %>%
         group_by(c) %>%
-        mutate(eta_hat_fdapace = predict_eta_fdapace(mod_fdapace, c[1], x)) %>%
+        mutate(eta_hat_fdapace = predict_eta_fdapace(mod_fdapace, c[1], x),
+               eta_hat_refund = predict_eta_refund(mod_refund, c[1], x),
+               eta_hat_flexl = predict_eta_flexl(mod_flexl, c[1], x)) %>%
         ungroup() %>%
         mutate(ss_fdapace = (y - eta_hat_fdapace)^2,
+               ss_refund = (y - eta_hat_refund)^2,
+               ss_flexl = (y - eta_hat_flexl)^2,
                ss_true = (y - eta)^2) %>%
         summarise(rss_fdapace = sum(ss_fdapace),
+                  rss_refund = sum(ss_refund),
+                  rss_flexl = sum(ss_flexl),
                   rss_true = sum(ss_true))
     #' so the true (straight line) eta is a better fit
-    #' to the data than the (curve) eta_hat_fdapace_1
-    #' problems in fdapace are not simply overfitting
+    #' to the data than the (curves) eta_hat_fdapace or eta_hat_refund
+    #' problems in fdapace and refund are not simply overfitting
         
     
 })

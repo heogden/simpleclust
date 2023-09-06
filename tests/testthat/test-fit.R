@@ -88,6 +88,8 @@ test_that("fitting works with different methods", {
 
 
 test_that("can add CI to predictions in some cases", {
+    library(refund)
+    library(tidyverse)
     #' modified from refund::ccb.fpc
     data(cd4)
     #' obtain a subsample of the data with 25 subjects
@@ -95,45 +97,53 @@ test_that("can add CI to predictions in some cases", {
     sample = sample(1:dim(cd4)[1], 25)
     Y.sub = cd4[sample,]
     
-    #' obtain a mixed-model based FPCA decomposition
-    Fit.MM = fpca.sc(Y.sub, var = TRUE)
-    #' use iterated variance to obtain curve estimates and variances
-    Fit.IV = ccb.fpc(Y.sub, n.boot = 100)
-    
-    #' for one subject, examine curve estimates, pointwise itervals
-    EX = 4
 
-    EX.IV = cbind(Fit.IV$Yhat[EX,],
-                  Fit.IV$Yhat[EX,] + 1.96 * sqrt(Fit.IV$diag.var[EX,]),
-                  Fit.IV$Yhat[EX,] - 1.96 * sqrt(Fit.IV$diag.var[EX,]))
-    EX.MM = cbind(Fit.MM$Yhat[EX,],
-                  Fit.MM$Yhat[EX,] + 1.96 * sqrt(Fit.MM$diag.var[EX,]),
-                  Fit.MM$Yhat[EX,] - 1.96 * sqrt(Fit.MM$diag.var[EX,]))
-    
-    #' plot data for one subject, with curve and interval estimates
-    d = as.numeric(colnames(cd4))
-    plot(d[which(!is.na(Y.sub[EX,]))], Y.sub[EX,which(!is.na(Y.sub[EX,]))], type = 'o',
-         pch = 19, cex=.75, ylim = range(0, 3400), xlim = range(d),
-         xlab = "Months since seroconversion", lwd = 1.2, ylab = "Total CD4 Cell Count",
-         main = "Est. & CI - Sampled Data")
-
-    matpoints(d, EX.IV, col = 2, type = 'l', lty = c(1,2,2))
-    matpoints(d, EX.MM, col = 4, type = 'l', lty = c(1,2,2))
-    legend("topright", c("IV Est", "IV PW Int",
-                         expression(paste("MM - ", hat(theta), " Est", sep = "")),
-                         expression(paste("MM - ", hat(theta), " PW Int", sep = ""))),
-           lty=c(1,2,1,2),
-           col = c("red","red","blue","blue"))
-
-    #' compare against my current refund method
     times <- as.numeric(colnames(Y.sub))
     data_fcrs <- tibble(c = row(Y.sub)[!is.na(Y.sub)],
                         y = Y.sub[!is.na(Y.sub)],
                         x = times[col(Y.sub)[!is.na(Y.sub)]])
-                        
+
+    
+
+    fit_flexl <- fit_mod_flexl(data_fcrs) #' k = 2
+    fit_refund <- fit_mod_refund(data_fcrs) #' k = 4
+    fit_refund_ccb <- fit_mod_refund(data_fcrs, method = "ccb.fpc") #' k = 4
 
 
-    fit_refund <- fit_mod_refund("fpca", data_fcrs)
+    x_pred_data <- crossing(c = unique(data_fcrs$c),
+                            x = seq(min(data_fcrs$x), max(data_fcrs$x), length.out = 100))
+
+
+    pred_data <- x_pred_data %>%
+        mutate(eta_hat_flexl = predict_eta_flexl(fit_flexl, c = c, x = x, interval = TRUE),
+               eta_hat_refund = predict_eta_refund(fit_refund, c = c, x = x, interval = TRUE),
+               eta_hat_refund_ccb = predict_eta_refund(fit_refund_ccb, c = c, x = x, interval = TRUE))
+
+
+
+    pred_data %>%
+        ggplot(aes(x = x)) +
+        geom_line(aes(y = eta_hat_flexl$estimate)) +
+        geom_ribbon(aes(ymin = eta_hat_flexl$lower, ymax = eta_hat_flexl$upper), alpha = 0.2) +
+        geom_point(aes(y = y), data = data_fcrs) + 
+        facet_wrap(vars(c))
+
+    
+    pred_data %>%
+        ggplot(aes(x = x)) +
+        geom_line(aes(y = eta_hat_refund$estimate)) +
+        geom_ribbon(aes(ymin = eta_hat_refund$lower, ymax = eta_hat_refund$upper), alpha = 0.2) +
+        geom_point(aes(y = y), data = data_fcrs) + 
+        facet_wrap(vars(c))
+
+    pred_data %>%
+        ggplot(aes(x = x)) +
+        geom_line(aes(y = eta_hat_refund_ccb$estimate)) +
+        geom_ribbon(aes(ymin = eta_hat_refund_ccb$lower, ymax = eta_hat_refund_ccb$upper), alpha = 0.2) +
+        geom_point(aes(y = y), data = data_fcrs) + 
+        facet_wrap(vars(c))
+
+
 
     ydata <- tibble(.id = data_fcrs$c,
                     .index = data_fcrs$x,
@@ -145,5 +155,7 @@ test_that("can add CI to predictions in some cases", {
     Fit.MM_ydata$ef
     fit_refund$ef
     #' similar, but slightly different
+
+    
     
 })

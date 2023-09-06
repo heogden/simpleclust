@@ -4,8 +4,12 @@ fit_mod_flexl <- function(data, nbasis = 10) {
 }
 
 #' @export
-predict_eta_flexl <- function(mod, c, x) {
-    flexl:::predict_flexl(mod, newdata = list(c = c, x = x))
+predict_eta_flexl <- function(mod, c, x, interval = FALSE,
+                              level = 0.95, samples = NULL,
+                              n_samples = 1000) {
+    flexl:::predict_flexl(mod, newdata = list(c = c, x = x),
+                          interval = interval, level = level,
+                          samples = samples, n_samples = n_samples)
 }
 
 

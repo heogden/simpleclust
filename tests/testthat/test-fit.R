@@ -143,4 +143,23 @@ test_that("can add CI to predictions in some cases", {
                          expression(paste("MM - ", hat(theta), " PW Int", sep = ""))),
            lty=c(1,2,1,2),
            col = c("red","red","blue","blue"))
+
+    #' compare against my current refund method
+    times <- as.numeric(colnames(Y.sub))
+    data_fcrs <- tibble(c = row(Y.sub)[!is.na(Y.sub)],
+                        y = Y.sub[!is.na(Y.sub)],
+                        x = times[col(Y.sub)[!is.na(Y.sub)]])
+                        
+
+
+    fit_refund <- fit_mod_refund("fpca", data_fcrs)
+
+    ydata <- tibble(.id = data_fcrs$c,
+                    .index = data_fcrs$x,
+                    .value = data_fcrs$y)
+
+    Fit.MM_ydata = fpca.sc(ydata = ydata, var = TRUE)
+    #' fits with 4 PCs
+
+    
 })

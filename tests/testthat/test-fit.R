@@ -29,6 +29,7 @@ test_that("fitting works with different methods", {
     system.time(mod_fdapace <- fit_mod_fdapace(data))
     
     system.time(mod_refund <- fit_mod_refund(data))
+    system.time(mod_refund_ccb <- fit_mod_refund(data, "ccb.fpc"))
 
     system.time(mod_flexl <- fit_mod_flexl(data))
 

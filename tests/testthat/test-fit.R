@@ -33,14 +33,21 @@ test_that("fitting works with different methods", {
     system.time(mod_flexl <- fit_mod_flexl(data))
 
     pred_data <- eta_data %>%
-            group_by(c) %>%
-        mutate(eta_hat_fdapace = predict_eta_fdapace(mod_fdapace, c[1], x),
-               eta_hat_refund = predict_eta_refund(mod_refund, c[1], x),
-               eta_hat_flexl = predict_eta_flexl(mod_flexl, c[1], x))
+        mutate(eta_hat_fdapace = predict_eta_fdapace(mod_fdapace, c, x),
+               eta_hat_refund = predict_eta_refund(mod_refund, c, x),
+               eta_hat_flexl = predict_eta_flexl(mod_flexl, c, x))
 
     
     pred_data_l <- pred_data %>%
-        pivot_longer(starts_with("eta_hat"), names_to = "method", names_prefix = "eta_hat_", values_to = "eta_hat") 
+        pivot_longer(starts_with("eta_hat"), names_to = "method", names_prefix = "eta_hat_", values_to = "eta_hat")
+
+    pred_data_l %>%
+        filter(c <= 20) %>%
+        ggplot(aes(x = x, y = eta_hat)) +
+        geom_line(aes(colour = method)) +
+        geom_line(aes(y = eta), linetype = "dashed") +
+        geom_point(aes(x = x, y = y), data = data %>% filter(c <= 20)) +
+        facet_wrap(~c)
 
     pred_data_l %>%
         mutate(SE = (eta_hat - eta)^2) %>%
@@ -49,16 +56,6 @@ test_that("fitting works with different methods", {
     #' fdapace does better than refund here
     #' flexl does better than either other approach
 
-    cluster <- 1
-    
-    pred_data_l %>%
-        filter(c == cluster) %>%
-        ggplot() + 
-        geom_line(aes(x = x, y = eta_hat)) +
-        geom_line(aes(x = x, y = eta), linetype = "dashed") +
-        geom_point(aes(x = x, y = y), data = data %>% filter(c == cluster)) +
-        facet_wrap(~method)
-
     #' check estimated eigenfunctions
     curve(-get_efunction_fdapace(mod_fdapace, 1)(x), from = 0, to = 1)
     curve(get_efunction_flexl(mod_flexl, 1)(x)/0.408, add = TRUE, col = 3)
@@ -66,11 +63,9 @@ test_that("fitting works with different methods", {
 
     #' RSS
     data %>%
-        group_by(c) %>%
-        mutate(eta_hat_fdapace = predict_eta_fdapace(mod_fdapace, c[1], x),
-               eta_hat_refund = predict_eta_refund(mod_refund, c[1], x),
-               eta_hat_flexl = predict_eta_flexl(mod_flexl, c[1], x)) %>%
-        ungroup() %>%
+        mutate(eta_hat_fdapace = predict_eta_fdapace(mod_fdapace, c, x),
+               eta_hat_refund = predict_eta_refund(mod_refund, c, x),
+               eta_hat_flexl = predict_eta_flexl(mod_flexl, c, x)) %>%
         mutate(ss_fdapace = (y - eta_hat_fdapace)^2,
                ss_refund = (y - eta_hat_refund)^2,
                ss_flexl = (y - eta_hat_flexl)^2,
@@ -79,9 +74,7 @@ test_that("fitting works with different methods", {
                   rss_refund = sum(ss_refund),
                   rss_flexl = sum(ss_flexl),
                   rss_true = sum(ss_true))
-    #' so the true (straight line) eta is a better fit
-    #' to the data than the (curves) eta_hat_fdapace or eta_hat_refund
-    #' problems in fdapace and refund are not simply overfitting
+    #' fdapace and refund have higher RSS than truth!
         
     
 })

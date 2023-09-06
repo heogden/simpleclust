@@ -62,13 +62,22 @@ fit_mod_refund <- function(method, data, k = NA) {
     mod_ext
 }
 
-#' @export
-predict_eta_refund <- function(mod, c, x) {
+predict_eta_refund_one_c <- function(mod, c, x) {
     eval_points <- mod$mod$pffr$yind
     eta_eval_points <- predict(mod$mod, newdata = data.frame(c = as.integer(c)))
     eta_fun <- stats::splinefun(eval_points, eta_eval_points)
     eta_fun(x)     
 }
+
+#' @export
+predict_eta_refund <- function(mod, c, x) {
+    pred_table <- tibble(x = x, c = c) %>%
+        group_by(c) %>%
+        mutate(pred = predict_eta_refund_one_c(mod, c[1], x))
+
+    pred_table$pred
+}
+
 
 delta_i_fpca <- function(i, x, mod) {
     x_grid <- mod$mod$pffr$pcreterms$"pcre(id = c, efunctions = ef, evalues = ev, yind = t)"$yind

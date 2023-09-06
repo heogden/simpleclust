@@ -29,13 +29,14 @@ test_that("fitting works with different methods", {
     system.time(mod_fdapace <- fit_mod_fdapace(data))
     
     system.time(mod_refund <- fit_mod_refund(data))
-    system.time(mod_refund_ccb <- fit_mod_refund(data, "ccb.fpc"))
+    system.time(mod_refund_ccb <- fit_mod_refund(data, "ccb.fpc", n.boot = 25))
 
     system.time(mod_flexl <- fit_mod_flexl(data))
 
     pred_data <- eta_data %>%
         mutate(eta_hat_fdapace = predict_eta_fdapace(mod_fdapace, c, x),
                eta_hat_refund = predict_eta_refund(mod_refund, c, x),
+               eta_hat_refund_ccb = predict_eta_refund(mod_refund_ccb, c, x),
                eta_hat_flexl = predict_eta_flexl(mod_flexl, c, x))
 
     
@@ -66,17 +67,20 @@ test_that("fitting works with different methods", {
     data %>%
         mutate(eta_hat_fdapace = predict_eta_fdapace(mod_fdapace, c, x),
                eta_hat_refund = predict_eta_refund(mod_refund, c, x),
+               eta_hat_refund_ccb = predict_eta_refund(mod_refund_ccb, c, x),
                eta_hat_flexl = predict_eta_flexl(mod_flexl, c, x)) %>%
         mutate(ss_fdapace = (y - eta_hat_fdapace)^2,
                ss_refund = (y - eta_hat_refund)^2,
+               ss_refund_ccb = (y - eta_hat_refund_ccb)^2,
                ss_flexl = (y - eta_hat_flexl)^2,
                ss_true = (y - eta)^2) %>%
         summarise(rss_fdapace = sum(ss_fdapace),
                   rss_refund = sum(ss_refund),
+                  rss_refund_ccb = sum(ss_refund_ccb),
                   rss_flexl = sum(ss_flexl),
                   rss_true = sum(ss_true))
     #' fdapace has higher RSS than truth!
-    #' refund has the lowest RSS: looks like it is overfitting
+    #' refund_ccb has the lowest RSS: looks like it is overfitting
         
     
 })

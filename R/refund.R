@@ -1,3 +1,17 @@
+find_Y_refund <- function(ydata) {
+    t <- sort(unique(ydata$.index))
+    n <- max(ydata$.id)
+    T_tot <- length(t)
+    Y <- matrix(nrow = n, ncol = T_tot)
+
+    t_index_ydata <- sapply(ydata$.index, function(ti){which(t == ti)})
+    
+    for(j in seq_along(ydata$.id)) {
+        Y[ydata$.id[j], t_index_ydata[j]] <- ydata$.value[j]
+    }
+    Y
+}
+
 find_ydata_refund <- function(data) {
     data.frame(.id = as.integer(data$c), .index = data$x, .value = data$y)
 }
@@ -8,10 +22,20 @@ find_ydata_refund <- function(data) {
 fit_mod_refund <- function(data, method = "fpca.sc", k = NULL, pve = .99, nbasis = 10,
                            n.boot = 100) {
     ydata <- find_ydata_refund(data)
-    switch(method,
-           fpca.sc = refund::fpca.sc(ydata = ydata, nbasis = nbasis, pve = pve, npc = k),
-           ccb.fpc = refund::ccb.fpc(ydata = ydata, nbasis = nbasis, pve = pve, n.boot = n.boot),
-           stop("method", method, "not found"))
+    if(method == "ccb.fpc") {
+        Y <- find_Y_refund(ydata)
+    }
+    
+    result <- switch(method,
+                     fpca.sc = refund::fpca.sc(ydata = ydata, nbasis = nbasis, pve = pve, npc = k),
+                     ccb.fpc = refund::ccb.fpc(Y = Y, nbasis = nbasis, pve = pve, n.boot = n.boot),
+                     stop("method", method, "not found"))
+
+    if(method == "ccb.fpc")
+        result$argvals <- sort(unique(ydata$.index))
+
+    
+    result
 
 }
 

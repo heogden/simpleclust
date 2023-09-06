@@ -28,7 +28,7 @@ test_that("fitting works with different methods", {
 
     system.time(mod_fdapace <- fit_mod_fdapace(data))
     
-    system.time(mod_refund <- fit_mod_refund("fpca", data, 1))
+    system.time(mod_refund <- fit_mod_refund(data))
 
     system.time(mod_flexl <- fit_mod_flexl(data))
 
@@ -53,7 +53,7 @@ test_that("fitting works with different methods", {
         mutate(SE = (eta_hat - eta)^2) %>%
         group_by(method) %>%
         summarise(MSE = mean(SE))
-    #' fdapace does better than refund here
+    #' fdapace does slighly better than refund here
     #' flexl does better than either other approach
 
     #' check estimated eigenfunctions
@@ -74,7 +74,8 @@ test_that("fitting works with different methods", {
                   rss_refund = sum(ss_refund),
                   rss_flexl = sum(ss_flexl),
                   rss_true = sum(ss_true))
-    #' fdapace and refund have higher RSS than truth!
+    #' fdapace has higher RSS than truth!
+    #' refund has the lowest RSS: looks like it is overfitting
         
     
 })
@@ -161,5 +162,8 @@ test_that("can add CI to predictions in some cases", {
     Fit.MM_ydata = fpca.sc(ydata = ydata, var = TRUE)
     #' fits with 4 PCs
 
+    Fit.MM_ydata$ef
+    fit_refund$ef
+    #' similar, but slightly different
     
 })

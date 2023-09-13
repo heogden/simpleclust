@@ -19,8 +19,11 @@ find_ydata_refund <- function(data) {
 
 
 #' @export
-fit_mod_refund <- function(data, method = "fpca.sc", k = NULL, pve = .99, nbasis = 10,
+fit_mod_refund <- function(data, method = "fpca.sc", k = NA, pve = .99, nbasis = 10,
                            var = TRUE, n.boot = 100) {
+    if(is.na(k))
+        k <- NULL
+    
     ydata <- find_ydata_refund(data)
     if(method == "ccb.fpc") {
         Y <- find_Y_refund(ydata)

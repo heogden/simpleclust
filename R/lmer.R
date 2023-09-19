@@ -15,13 +15,18 @@ predict_eta_lmer <- function(mod, c, x, interval = FALSE, level = 0.95, n_sample
     est <- as.numeric(lme4:::predict.merMod(mod, newdata = data.frame(c = c, x = x)))
     
     if(interval) {
-        result <- merTools:::predictInterval(merMod = mod, newdata = data.frame(c = c, x = x),
-                                             level = 0.95, n.sims = n_samples,
-                                             stat = "mean", type = "linear.prediction",
-                                             include.resid.var = FALSE)
+        ## This seems to ocassionally crash R, so switching off for now
+        ## Treat interval as a dummy variable for now
+        ## result <- merTools:::predictInterval(merMod = mod, newdata = data.frame(c = c, x = x),
+        ##                                      level = 0.95, n.sims = n_samples,
+        ##                                      stat = "mean", type = "linear.prediction",
+        ##                                      include.resid.var = FALSE)
+        ## return(data.frame(estimate = est,
+        ##                   lower = result$lwr,
+        ##                   upper = result$upr))
         return(data.frame(estimate = est,
-                          lower = result$lwr,
-                          upper = result$upr))
+                          lower = NA,
+                          upper = NA))
         
     } else {
         return(est)

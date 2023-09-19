@@ -12,7 +12,8 @@ RoxygenNote: 7.2.2
 Imports: 
     fdapace,
     flexl,
-    lme4
+    lme4,
+    merTools
 Suggests: 
     testthat (>= 3.0.0)
 Config/testthat/edition: 3

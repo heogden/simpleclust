@@ -1,0 +1,29 @@
+#' @export
+fit_mod_lmer <- function(data, random_slope = FALSE) {
+    if(random_slope) {
+        form <- formula(y ~ x + (1 + x | c))
+    } else {
+        form <- formula(y ~ x + (1 | c))
+    }
+    
+   
+    lme4::lmer(form, data)
+}
+
+#' @export
+predict_eta_lmer <- function(mod, c, x, interval = FALSE, level = 0.95, n_samples = 1000) {
+    est <- as.numeric(lme4:::predict.merMod(mod, newdata = data.frame(c = c, x = x)))
+    
+    if(interval) {
+        result <- merTools:::predictInterval(merMod = mod, newdata = data.frame(c = c, x = x),
+                                             level = 0.95, n.sims = n_samples,
+                                             stat = "mean", type = "linear.prediction",
+                                             include.resid.var = FALSE)
+        return(data.frame(estimate = est,
+                          lower = result$lwr,
+                          upper = result$upr))
+        
+    } else {
+        return(est)
+    }
+}

@@ -33,11 +33,17 @@ test_that("fitting works with different methods", {
 
     system.time(mod_flexl <- fit_mod_flexl(data))
 
+    system.time(mod_ri <- fit_mod_lmer(data, random_slope = FALSE))
+    system.time(mod_rs <- fit_mod_lmer(data, random_slope = TRUE))
+
+
     pred_data <- eta_data %>%
         mutate(eta_hat_fdapace = predict_eta_fdapace(mod_fdapace, c, x),
                eta_hat_refund = predict_eta_refund(mod_refund, c, x),
                eta_hat_refund_ccb = predict_eta_refund(mod_refund_ccb, c, x),
-               eta_hat_flexl = predict_eta_flexl(mod_flexl, c, x))
+               eta_hat_flexl = predict_eta_flexl(mod_flexl, c, x),
+               eta_hat_ri = predict_eta_lmer(mod_ri, c, x),
+               eta_hat_rs = predict_eta_lmer(mod_rs, c, x))
 
     
     pred_data_l <- pred_data %>%
@@ -57,6 +63,7 @@ test_that("fitting works with different methods", {
         summarise(MSE = mean(SE))
     #' fdapace does slighly better than refund here
     #' flexl does better than either other approach
+    #' It matches ri model well
 
     #' check estimated eigenfunctions
     curve(-get_efunction_fdapace(mod_fdapace, 1)(x), from = 0, to = 1)
@@ -108,6 +115,8 @@ test_that("can add CI to predictions in some cases", {
     fit_flexl <- fit_mod_flexl(data_fcrs) #' k = 2
     fit_refund <- fit_mod_refund(data_fcrs) #' k = 4
     fit_refund_ccb <- fit_mod_refund(data_fcrs, method = "ccb.fpc") #' k = 4
+    fit_ri <- fit_mod_lmer(data_fcrs, FALSE)
+    fit_rs <- fit_mod_lmer(data_fcrs, TRUE)
 
 
     x_pred_data <- crossing(c = unique(data_fcrs$c),
@@ -117,7 +126,9 @@ test_that("can add CI to predictions in some cases", {
     pred_data <- x_pred_data %>%
         mutate(eta_hat_flexl = predict_eta_flexl(fit_flexl, c = c, x = x, interval = TRUE),
                eta_hat_refund = predict_eta_refund(fit_refund, c = c, x = x, interval = TRUE),
-               eta_hat_refund_ccb = predict_eta_refund(fit_refund_ccb, c = c, x = x, interval = TRUE))
+               eta_hat_refund_ccb = predict_eta_refund(fit_refund_ccb, c = c, x = x, interval = TRUE),
+               eta_hat_ri = predict_eta_lmer(fit_ri, c = c, x = x, interval = TRUE),
+               eta_hat_rs = predict_eta_lmer(fit_rs, c = c, x = x, interval = TRUE))
 
 
 
@@ -140,6 +151,20 @@ test_that("can add CI to predictions in some cases", {
         ggplot(aes(x = x)) +
         geom_line(aes(y = eta_hat_refund_ccb$estimate)) +
         geom_ribbon(aes(ymin = eta_hat_refund_ccb$lower, ymax = eta_hat_refund_ccb$upper), alpha = 0.2) +
+        geom_point(aes(y = y), data = data_fcrs) + 
+        facet_wrap(vars(c))
+
+    pred_data %>%
+        ggplot(aes(x = x)) +
+        geom_line(aes(y = eta_hat_ri$estimate)) +
+        geom_ribbon(aes(ymin = eta_hat_ri$lower, ymax = eta_hat_ri$upper), alpha = 0.2) +
+        geom_point(aes(y = y), data = data_fcrs) + 
+        facet_wrap(vars(c))
+
+    pred_data %>%
+        ggplot(aes(x = x)) +
+        geom_line(aes(y = eta_hat_rs$estimate)) +
+        geom_ribbon(aes(ymin = eta_hat_rs$lower, ymax = eta_hat_rs$upper), alpha = 0.2) +
         geom_point(aes(y = y), data = data_fcrs) + 
         facet_wrap(vars(c))
 

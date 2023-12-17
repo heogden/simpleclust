@@ -14,22 +14,40 @@ fit_mod_fdapace <- function(data, k = NA, optns = list(methodBwMu = "GCV",
 
 predict_eta_fdapace_one_c <- function(mod, c, x, interval) {
     eval_points <- mod$workGrid
-    eta_eval_points <- fitted(mod)[c,]
-    eta_fun <- stats::splinefun(eval_points, eta_eval_points)
-   
-    estimate <- eta_fun(x)
-    if(interval)
+    
+    if(interval) {
+        eta_eval_points_full <- fitted(mod, ciOptns = list(alpha = 0.05))
+        eta_eval_points <- eta_eval_points_full$fitted[c,]
+        eta_eval_points_lower <- eta_eval_points_full$cvgLower[c,]
+        eta_eval_points_upper <- eta_eval_points_full$cvgUpper[c,]
+
+        eta_fun <- stats::splinefun(eval_points, eta_eval_points)
+        estimate <- eta_fun(x)
+
+        lower_fun <- stats::splinefun(eval_points, eta_eval_points_lower)
+        lower <- lower_fun(x)
+
+        upper_fun <- stats::splinefun(eval_points, eta_eval_points_upper)
+        upper <- upper_fun(x)
+
+
         return(data.frame(estimate = estimate,
-                          lower = NA,
-                          upper = NA))
-    else
+                          lower = lower,
+                          upper = upper))
+    }
+    
+    else {
+        eta_eval_points <- fitted(mod)[c,]
+        eta_fun <- stats::splinefun(eval_points, eta_eval_points)
+        
+        estimate <- eta_fun(x)
         return(estimate)
+    }
+    
                                       
 }
 
 #' @export
-#' @param interval is a dummy here, we don't output intervals, but
-#' if interval = TRUE will give in format expected for CI, with missing values
 predict_eta_fdapace <- function(mod, c, x, interval = FALSE) {
     pred_table <- tibble(x = x, c = c) %>%
         group_by(c) %>%

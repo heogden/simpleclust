@@ -1,0 +1,25 @@
+#' @export
+fit_mod_mgcv <- function(data, nbasis  = 10) {
+    mgcv::gam(y ~ s(x, k = 10, m = 2) +
+                  s(x, as.factor(c), k = 10, bs = "fs", m = 2),
+              data = data, method = "REML")
+}
+
+
+#' @export
+predict_eta_mgcv <- function(mod, c, x, interval = FALSE,
+                             level = 0.95, samples = NULL,
+                             n_samples = 1000) {
+    pred <- mgcv:::predict.gam(mod, newdata = list(c = c, x = x), se.fit = interval)
+    if(interval) {
+        alpha <- (1-level)/2
+        h <- qnorm(1-alpha)
+        return(data.frame(estimate = pred$fit,
+                          lower = pred$fit - h * pred$se.fit,
+                          upper = pred$fit + h * pred$se.fit))
+    }
+    else {
+        return(pred)
+    }
+    
+}

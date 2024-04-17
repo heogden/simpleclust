@@ -1,8 +1,14 @@
 #' @export
-fit_mod_mgcv <- function(data, nbasis  = 10) {
-    mgcv::gam(y ~ s(x, k = 10, m = 2) +
-                  s(x, as.factor(c), k = 10, bs = "fs", m = 2),
-              data = data, method = "REML")
+fit_mod_mgcv <- function(data, nbasis  = 10, bam = FALSE, discrete = FALSE) {
+    if(bam) 
+        mgcv::bam(y ~ s(x, k = 10, m = 2) +
+                      s(x, as.factor(c), k = 10, bs = "fs", m = 2),
+                  data = data, discrete = discrete)
+    else
+         mgcv::gam(y ~ s(x, k = 10, m = 2) +
+                      s(x, as.factor(c), k = 10, bs = "fs", m = 2),
+                   data = data, method = "REML")
+    
 }
 
 

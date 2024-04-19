@@ -205,111 +205,14 @@ test_that("can add CI to predictions in some cases", {
     
 })
 
-
-
-#' judged by eye from Cole2010
-h_CHS_raw <- read.csv(header = FALSE, col.names = c("x", "y"),
-                      text = 
-"
-9.020940313627456, 134.2170587648502
-9.364172822362427, 135.53724718980442
-9.693395840944948, 136.9728078866023
-10.03662834967992, 138.58096916469015
-10.393870348567338, 140.13135274156105
-10.765121837607204, 141.6815531878417
-11.108354346342175, 143.1745253246761
-11.493615325534488, 144.8973263522467
-11.920904775184146, 146.7347671293001
-12.292156264224012, 148.57294042871442
-12.698431478644999, 150.35306133102642
-13.06267822260864, 152.3065153369893
-13.40591073134361, 154.31783860946427
-13.7841669654597, 157.0198389029844
-14.064356768508656, 159.60793196938266
-14.344546571557615, 162.0808358945275
-14.631741119682793, 164.89921567813758
-14.918935667807972, 167.14164975548036
-15.241153941314272, 169.61400428885452
-15.654433900811481, 171.91238476151196
-16.039694880003793, 173.34721293594893
-16.466984329653453, 174.55111343610832
-16.88026428915066, 175.40962964309753
-17.335572719105215, 176.09481274643588
-17.76286216875487, 176.54998382844775
-18.204161108556978, 176.9473772092427
-18.63845530328286, 177.287267584706
-19.030721027551397, 177.48372092537315
-19.500038947658396, 177.67916704779407
-19.920323652231833, 177.8464568419674
-20.326598866652816, 177.89874062547753
-20.683840865540233, 177.89407079542673
-"
-)
-
-h_CHS_orig <- splinefun(h_CHS_raw$x, h_CHS_raw$y)
-h_CHS <- function(x) {
-    h_CHS_orig(exp(x))
-}
-
-
-#' From Table 2 of Cole2010
-find_Cov_re_CHS <- function() {
-    sigma_a <- 6.1
-    sigma_b <- 0.068
-    sigma_c <- 0.15
-    r_ab <- 0.33
-    r_ac <- 0.36
-    r_bc <- 0.28
-    S_ab <- sigma_a * sigma_b * r_ab
-    S_ac <- sigma_a * sigma_c * r_ac
-    S_bc <- sigma_b * sigma_c * r_bc
-    matrix(c(sigma_a^2, S_ab, S_ac,
-             S_ab, sigma_b^2, S_bc,
-             S_ac, S_bc, sigma_c^2),
-           nrow = 3, ncol = 3)
-}
-
-    
-
-simulate_sitar <- function(seed, h, x_range, Cov_re, sigma, n_clusters, n_obs_per_cluster) {
-    set.seed(seed)
-    c <- rep(1:n_clusters, each = n_obs_per_cluster)
-    x <- runif(length(c), min = x_range[1], max = x_range[2])
-
-    u <- mvtnorm::rmvnorm(n_clusters, sigma = Cov_re)
-    alpha <- u[,1]
-    beta <- u[,2]
-    gamma <- u[,3]
-
-    #' the model in Cole2010 is for log(age)
-    mu_c <- function(x, c) {
-        alpha[c] + h((log(x) - beta[c])/exp(-gamma[c]))
-    }
-
-    
-    pred_data <- tidyr::crossing(x = seq(min(x), max(x), length.out = 100),
-                          c = 1:n_clusters) %>%
-        dplyr::mutate(mu_c = mu_c(x, c))
-   
-    mu <- alpha[c] + h((log(x) - beta[c])/exp(-gamma[c]))
-    epsilon <- rnorm(length(mu), sd = sigma)
-    
-    y <- mu + epsilon
-
-    data <- tibble(c = c,
-                   x = x,
-                   y = y,
-                   mu = mu)
-    list(data = data, pred_data = pred_data)
-    
-}
-
+#' not best way to do this!
+#' to get sitar simualtion code
+source("../../../fcr_simstudy/R/simulate.R")
 
 test_that("can reduce fitting time for slow case for mgcv with bam", {
-    data <- simulate_sitar(1, h = h_CHS, x_range = c(9, 19),
-                           Cov_re = find_Cov_re_CHS(), sigma = 0.79,
-                           n_clusters = 100,
-                           n_obs_per_cluster = 10)
+
+    data_full <- simulate("sitar", list(n_clusters = 100, n_obs_per_cluster = 5, dropout = 0), 1)
+    data <- data_full$data
 
     system.time(fit_mgcv <- fit_mod_mgcv(data$data))
     system.time(fit_mgcv_bam <- fit_mod_mgcv(data$data, bam = TRUE))
@@ -330,5 +233,22 @@ test_that("can reduce fitting time for slow case for mgcv with bam", {
     expect_lt(max(abs(pred_data$est_diff)), 0.001)
     expect_lt(max(abs(pred_data$lower_diff)), 0.001)
     expect_lt(max(abs(pred_data$upper_diff)), 0.001)
+    
+})
+
+test_that("sitar fitting works", {
+    data_full <- simulate("sitar", list(n_clusters = 100, n_obs_per_cluster = 5, dropout = 0), 1)
+    data <- data_full$data
+    mod <- fit_mod_sitar(data, 5)
+
+    pred_data <- data_full$pred_data
+    pred_data$mu_c_hat <-  predict_eta_sitar(mod, c, x, interval = FALSE)
+
+    pred_data %>%
+        filter(c <= 20) %>%
+        ggplot(aes(x = x)) +
+        geom_line(aes(y = mu_c), linetype = "dashed") +
+        geom_line(aes(y = mu_c_hat)) +
+        facet_wrap(vars(c))
     
 })

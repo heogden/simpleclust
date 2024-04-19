@@ -111,12 +111,13 @@ test_that("can add CI to predictions in some cases", {
                         x = times[col(Y.sub)[!is.na(Y.sub)]])
 
     
-
+    fit_fdapace <- fit_mod_fdapace(data_fcrs)
     fit_flexl <- fit_mod_flexl(data_fcrs) #' k = 2
     fit_refund <- fit_mod_refund(data_fcrs) #' k = 4
     fit_refund_ccb <- fit_mod_refund(data_fcrs, method = "ccb.fpc") #' k = 4
     fit_ri <- fit_mod_lmer(data_fcrs, FALSE)
     fit_rs <- fit_mod_lmer(data_fcrs, TRUE)
+
     
     system.time(fit_mgcv <- fit_mod_mgcv(data_fcrs))
     system.time(fit_mgcv_bam <- fit_mod_mgcv(data_fcrs, bam = TRUE))
@@ -125,13 +126,15 @@ test_that("can add CI to predictions in some cases", {
     x_pred_data <- crossing(c = unique(data_fcrs$c),
                             x = seq(min(data_fcrs$x), max(data_fcrs$x), length.out = 100))
     
+    
     pred_data <- x_pred_data %>%
         mutate(eta_hat_flexl = predict_eta_flexl(fit_flexl, c = c, x = x, interval = TRUE),
                eta_hat_refund = predict_eta_refund(fit_refund, c = c, x = x, interval = TRUE),
                eta_hat_refund_ccb = predict_eta_refund(fit_refund_ccb, c = c, x = x, interval = TRUE),
                eta_hat_ri = predict_eta_lmer(fit_ri, c = c, x = x, interval = TRUE),
                eta_hat_rs = predict_eta_lmer(fit_rs, c = c, x = x, interval = TRUE),
-               eta_hat_mgcv = predict_eta_mgcv(fit_mgcv, c = c, x = x, interval = TRUE))
+               eta_hat_mgcv = predict_eta_mgcv(fit_mgcv, c = c, x = x, interval = TRUE),
+               eta_hat_fdapace = predict_eta_fdapace(fit_fdapace, c = c, x = x, interval = TRUE))
 
 
 
@@ -175,6 +178,13 @@ test_that("can add CI to predictions in some cases", {
         ggplot(aes(x = x)) +
         geom_line(aes(y = eta_hat_mgcv$estimate)) +
         geom_ribbon(aes(ymin = eta_hat_mgcv$lower, ymax = eta_hat_mgcv$upper), alpha = 0.2) +
+        geom_point(aes(y = y), data = data_fcrs) + 
+        facet_wrap(vars(c))
+
+     pred_data %>%
+        ggplot(aes(x = x)) +
+        geom_line(aes(y = eta_hat_fdapace$estimate)) +
+        geom_ribbon(aes(ymin = eta_hat_fdapace$lower, ymax = eta_hat_fdapace$upper), alpha = 0.2) +
         geom_point(aes(y = y), data = data_fcrs) + 
         facet_wrap(vars(c))
 

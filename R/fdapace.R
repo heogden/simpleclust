@@ -12,6 +12,27 @@ fit_mod_fdapace <- function(data, k = NA, optns = list(methodBwMu = "GCV",
                   optns = optns)
 }
 
+predict_interval_fdapace <- function(mod, c, x, eval_points, eta_eval_points) {
+    eta_eval_points_full <- fitted(mod, ciOptns = list(alpha = 0.05))
+    eta_eval_points <- eta_eval_points_full$fitted[c,]
+    eta_eval_points_lower <- eta_eval_points_full$cvgLower[c,]
+    eta_eval_points_upper <- eta_eval_points_full$cvgUpper[c,]
+    
+    eta_fun <- stats::splinefun(eval_points, eta_eval_points)
+    estimate <- eta_fun(x)
+    
+    lower_fun <- stats::splinefun(eval_points, eta_eval_points_lower)
+    lower <- lower_fun(x)
+
+    upper_fun <- stats::splinefun(eval_points, eta_eval_points_upper)
+    upper <- upper_fun(x)
+
+    data.frame(estimate = estimate,
+               lower = lower,
+               upper = upper)
+}
+
+
 predict_eta_fdapace_one_c <- function(mod, c, x, interval) {
     eval_points <- mod$workGrid
     eta_eval_points <- fitted(mod)[c,]
@@ -19,9 +40,15 @@ predict_eta_fdapace_one_c <- function(mod, c, x, interval) {
    
     estimate <- eta_fun(x)
     if(interval)
-        return(data.frame(estimate = estimate,
-                          lower = NA,
-                          upper = NA))
+        tryCatch(predict_interval_fdapace(mod, c, x, eval_points, eta_eval_points),
+                 error = function(cond) {
+                     warning("error in finding CI for fdapace")
+                     
+                     data.frame(estimate = estimate,
+                                lower = NA,
+                                upper = NA)
+                 })
+            
     else
         return(estimate)
                                       

@@ -252,3 +252,9 @@ test_that("sitar fitting works", {
         facet_wrap(vars(c))
     
 })
+
+test_that("can find RS with two obs per cluster", {
+    data_full <- simulate("sc", list(n_clusters = 200), 1)
+    data <- data_full$data
+    mod <- fit_mod_lmer(data, TRUE)
+})

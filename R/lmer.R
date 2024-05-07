@@ -7,7 +7,7 @@ fit_mod_lmer <- function(data, random_slope = FALSE) {
     }
     
    
-    lme4::lmer(form, data)
+    lme4::lmer(form, data, control = lme4::lmerControl(check.nobs.vs.nRE = "warning"))
 }
 
 #' @export

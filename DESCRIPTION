@@ -12,6 +12,7 @@ RoxygenNote: 7.3.1
 Imports: 
     fdapace,
     flexl,
+    gammit,
     lme4,
     merTools,
     mgcv,

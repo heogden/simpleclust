@@ -3,6 +3,7 @@
 export(delta_hat_gfpca)
 export(fit_mod_fdapace)
 export(fit_mod_flexl)
+export(fit_mod_gamm)
 export(fit_mod_gfpca)
 export(fit_mod_lmer)
 export(fit_mod_mgcv)

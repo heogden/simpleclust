@@ -73,3 +73,15 @@ get_efunction_fdapace <- function(mod, i) {
     delta_i <- mod$phi[, i]
     splinefun(x, delta_i)
 }
+
+#' @export
+get_GP_fdapace <- function(mod) {
+    K <- mod$selectK
+    f0 <- function(x) {
+        splinefun(mod$workGrid, mod$mu)(x)
+    }
+    f <- function(x) {
+        sapply(1:K, function(i){ sqrt(mod$lambda[i]) * get_efunction_fdapace(mod, i)(x) })
+    }
+    get_GP_fpc(f0, f)
+}

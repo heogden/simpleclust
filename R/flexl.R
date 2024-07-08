@@ -21,3 +21,9 @@ get_efunction_flexl <- function(mod, i) {
     }
     
 }
+
+
+#' @export
+get_GP_flexl <- function(mod) {
+    get_GP_fpc(mod$f0, mod$f)
+}

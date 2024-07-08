@@ -42,18 +42,5 @@ predict_eta_mgcv <- function(mod, c, x, interval = FALSE,
 #' @export
 get_GP_mgcv <- function(mod) {
     c_poss <- levels(mod$model$"as.factor(c)")
-    function(x) {
-        #' predict for this x, for every cluster c
-        x_pred <- expand.grid(x = x, c = c_poss)
-        pred <- mgcv:::predict.gam(mod, newdata = x_pred)
-        #' put into matrix form, one column per cluster c
-        pred_mat <- matrix(pred, nrow = length(x))
-        m <- rowMeans(pred_mat)
-
-        resid_mat <- pred_mat - m
-
-        outer_resids <- apply(resid_mat, 2, function(x){outer(x, x)})
-        C <- matrix(rowMeans(outer_resids), nrow = length(x), ncol = length(x))
-        list(m = m, C = C)
-    }
+    get_GP_emp(predict_eta_mgcv, c_poss)
 }

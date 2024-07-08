@@ -10,3 +10,20 @@ get_GP_fpc <- function(f0, f) {
         list(m = m, C = C)
     }
 }
+
+
+#' @export
+get_GP_emp <- function(pred_fun, c_poss) {
+    function(x) {
+        x_pred <- expand.grid(x = x, c = c_poss)
+        pred <- predict_fun(mod, c = c_poss, x = x_pred)
+        pred_mat <- matrix(pred, nrow = length(x))
+        m <- rowMeans(pred_mat)
+
+        resid_mat <- pred_mat - m
+
+        outer_resids <- apply(resid_mat, 2, function(x){outer(x, x)})
+        C <- matrix(rowMeans(outer_resids), nrow = length(x), ncol = length(x))
+        list(m = m, C = C)
+    }
+}

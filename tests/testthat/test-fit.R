@@ -222,8 +222,8 @@ test_that("can reduce fitting time for slow case for mgcv with bam", {
     data_full <- simulate("sitar", list(n_clusters = 100, n_obs_per_cluster = 5, dropout = 0), 1)
     data <- data_full$data
 
-    system.time(fit_mgcv <- fit_mod_mgcv(data$data))
-    system.time(fit_mgcv_bam <- fit_mod_mgcv(data$data, bam = TRUE))
+    system.time(fit_mgcv <- fit_mod_mgcv(data))
+    system.time(fit_mgcv_bam <- fit_mod_mgcv(data, bam = TRUE))
 
     #' fits look very similar
 

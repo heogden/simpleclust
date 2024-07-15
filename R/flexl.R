@@ -25,5 +25,15 @@ get_efunction_flexl <- function(mod, i) {
 
 #' @export
 get_GP_flexl <- function(mod) {
-    get_GP_fpc(mod$f0, mod$f)
+    norm <- mod$norm
+    m <- function(x) {
+        x_star <- (x - norm$m_x) / norm$s_x 
+        y_star <- mod$f0(x_star)
+        norm$m_y + norm$s_y * y_star
+    }
+    f <- function(x) {
+        x_star <- (x - norm$m_x) / norm$s_x 
+        norm$s_y *  mod$f(x_star)
+    }
+    get_GP_fpc(m, f)
 }

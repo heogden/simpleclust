@@ -7,7 +7,7 @@ get_GP_fpc <- function(f0, f) {
         C <- matrix(rowSums(apply(f_x, 2, function(x){outer(x, x)})),
                       nrow = length(x), ncol = length(x))
         
-        list(m = m, C = C)
+        list(x_poss = x, m = m, C = C)
     }
 }
 
@@ -24,6 +24,6 @@ get_GP_emp <- function(pred_fun, c_poss) {
 
         outer_resids <- apply(resid_mat, 2, function(x){outer(x, x)})
         C <- matrix(rowMeans(outer_resids), nrow = length(x), ncol = length(x))
-        list(m = m, C = C)
+        list(x_poss = x, m = m, C = C)
     }
 }

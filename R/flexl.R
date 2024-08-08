@@ -24,7 +24,7 @@ get_efunction_flexl <- function(mod, i) {
 
 
 #' @export
-get_GP_flexl <- function(mod) {
+get_GP_fpc_flexl <- function(mod) {
     norm <- mod$norm
     m <- function(x) {
         x_star <- (x - norm$m_x) / norm$s_x 
@@ -37,3 +37,15 @@ get_GP_flexl <- function(mod) {
     }
     get_GP_fpc(m, f)
 }
+
+#' @export
+get_GP_emp_flexl <- function(mod) {
+    get_GP_emp(predict_eta_flexl, c_poss = unique(mod$data$c))
+}
+
+#' @export
+get_GP_flexl <- function(mod, x) {
+    list(FPC = get_GP_fpc_flexl(mod)(x),
+         Empirical = get_GP_emp_flexl(mod)(x))
+}
+

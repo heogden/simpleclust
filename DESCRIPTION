@@ -13,6 +13,7 @@ Imports:
     fdapace,
     flexl,
     gammit,
+    interp,
     lme4,
     merTools,
     mgcv,

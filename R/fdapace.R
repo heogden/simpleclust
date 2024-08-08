@@ -75,7 +75,7 @@ get_efunction_fdapace <- function(mod, i) {
 }
 
 #' @export
-get_GP_fdapace <- function(mod) {
+get_GP_fpc_fdapace <- function(mod) {
     K <- mod$selectK
     f0 <- function(x) {
         splinefun(mod$workGrid, mod$mu)(x)
@@ -84,4 +84,34 @@ get_GP_fdapace <- function(mod) {
         sapply(1:K, function(i){ sqrt(mod$lambda[i]) * get_efunction_fdapace(mod, i)(x) })
     }
     get_GP_fpc(f0, f)
+}
+
+#' @export
+get_GP_emp_fdapace <- function(mod) {
+    get_GP_emp(predict_eta_fdapace, c_poss = 1:nrow(mod$xiEst))
+}
+
+#' @export
+get_GP_direct_fdapace <- function(mod) {
+    x_grid <- mod$workGrid
+    m_grid <- mod$mu
+    C_grid <- mod$fittedCov
+
+
+    m_fun <- splinefun(x_grid, m_grid, method = "natural")
+    
+    function(x) {
+        list(x_poss = x,
+             m = m_fun(x),
+             C = interp::interp(x_grid, x_grid, C_grid, xo = x, yo = x,
+                                method = "akima"))
+    }
+}
+
+
+#' @export
+get_GP_fdapace <- function(mod, x) {
+    list(FPC = get_GP_fpc_fdapace(mod)(x),
+         Empirical = get_GP_emp_fdapace(mod)(x),
+         Direct = get_GP_direct_fdapace(mod)(x))
 }

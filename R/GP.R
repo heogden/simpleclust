@@ -16,7 +16,7 @@ get_GP_fpc <- function(f0, f) {
 get_GP_emp <- function(pred_fun, c_poss) {
     function(x) {
         x_pred <- expand.grid(x = x, c = c_poss)
-        pred <- predict_fun(mod, c = c_poss, x = x_pred)
+        pred <- pred_fun(mod, c = x_pred$c, x = x_pred$x)
         pred_mat <- matrix(pred, nrow = length(x))
         m <- rowMeans(pred_mat)
 

@@ -88,7 +88,7 @@ get_GP_fpc_fdapace <- function(mod) {
 
 #' @export
 get_GP_emp_fdapace <- function(mod) {
-    get_GP_emp(predict_eta_fdapace, c_poss = 1:nrow(mod$xiEst))
+    get_GP_emp(predict_eta_fdapace, c_poss = 1:nrow(mod$xiEst), mod = mod)
 }
 
 #' @export
@@ -101,10 +101,14 @@ get_GP_direct_fdapace <- function(mod) {
     m_fun <- splinefun(x_grid, m_grid, method = "natural")
     
     function(x) {
+        xo <- expand.grid(x, x)
+        C_full <- akima::bicubic(x_grid, x_grid, C_grid, x0 = xo[,1],
+                                 y0 = xo[,2])$z
+        C <- matrix(C_full, nrow = length(x))
+
         list(x_poss = x,
              m = m_fun(x),
-             C = interp::interp(x_grid, x_grid, C_grid, xo = x, yo = x,
-                                method = "akima"))
+             C = C)
     }
 }
 

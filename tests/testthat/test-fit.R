@@ -27,11 +27,16 @@ test_that("fitting works with different methods", {
         mutate(eta = (beta_0 + beta_1 * x + u[c]))
 
     system.time(mod_fdapace <- fit_mod_fdapace(data))
+
+    x_grid <- seq(0, 1, length.out = 100)
+    GP_fdapace <- get_GP_fdapace(mod_fdapace, x_grid)
     
     system.time(mod_refund <- fit_mod_refund(data))
     system.time(mod_refund_ccb <- fit_mod_refund(data, "ccb.fpc", n.boot = 25))
 
     system.time(mod_flexl <- fit_mod_flexl(data))
+    GP_flexl <- get_GP_flexl(mod_flexl, x_grid)
+
 
     system.time(mod_ri <- fit_mod_lmer(data, random_slope = FALSE))
     system.time(mod_rs <- fit_mod_lmer(data, random_slope = TRUE))

@@ -13,7 +13,7 @@ get_GP_fpc <- function(f0, f) {
 
 
 #' @export
-get_GP_emp <- function(pred_fun, c_poss) {
+get_GP_emp <- function(pred_fun, c_poss, mod) {
     function(x) {
         x_pred <- expand.grid(x = x, c = c_poss)
         pred <- pred_fun(mod, c = x_pred$c, x = x_pred$x)

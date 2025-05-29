@@ -40,7 +40,7 @@ get_GP_fpc_flexl <- function(mod) {
 
 #' @export
 get_GP_emp_flexl <- function(mod) {
-    get_GP_emp(predict_eta_flexl, c_poss = unique(mod$data$c))
+    get_GP_emp(predict_eta_flexl, c_poss = unique(mod$data$c), mod = mod)
 }
 
 #' @export

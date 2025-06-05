@@ -45,6 +45,9 @@ test_that("fitting works with different methods", {
     system.time(mod_gamm_rs <- fit_mod_gamm(data, random_slope = TRUE))
     
 
+    system.time(mod_bayesFPCA <- fit_mod_bayesFPCA(data))
+
+    
     pred_data <- eta_data %>%
         mutate(eta_hat_fdapace = predict_eta_fdapace(mod_fdapace, c, x),
                eta_hat_refund = predict_eta_refund(mod_refund, c, x),
@@ -53,7 +56,8 @@ test_that("fitting works with different methods", {
                eta_hat_ri = predict_eta_lmer(mod_ri, c, x),
                eta_hat_rs = predict_eta_lmer(mod_rs, c, x),
                eta_hat_gamm_ri = predict_eta_mgcv(mod_gamm_ri, as.factor(c), x),
-               eta_hat_gamm_rs = predict_eta_mgcv(mod_gamm_rs, as.factor(c), x)
+               eta_hat_gamm_rs = predict_eta_mgcv(mod_gamm_rs, as.factor(c), x),
+               eta_hat_bayesFPCA = predict_eta_bayesFPCA(mod_bayesFPCA, c, x)
                )
     #' ignoring random terms in gamm.
     #' Could try fitting with gam or bam instead, using special terms
@@ -123,7 +127,6 @@ test_that("can add CI to predictions in some cases", {
                         y = Y.sub[!is.na(Y.sub)],
                         x = times[col(Y.sub)[!is.na(Y.sub)]])
 
-    
     fit_fdapace <- fit_mod_fdapace(data_fcrs)
     fit_flexl <- fit_mod_flexl(data_fcrs) #' k = 2
     fit_refund <- fit_mod_refund(data_fcrs) #' k = 4
@@ -131,6 +134,7 @@ test_that("can add CI to predictions in some cases", {
     fit_ri <- fit_mod_lmer(data_fcrs, FALSE)
     fit_rs <- fit_mod_lmer(data_fcrs, TRUE)
 
+    fit_bayesFPCA <- fit_mod_bayesFPCA(data_fcrs)
     
     system.time(fit_mgcv <- fit_mod_mgcv(data_fcrs))
     system.time(fit_mgcv_bam <- fit_mod_mgcv(data_fcrs, bam = TRUE))
@@ -147,8 +151,8 @@ test_that("can add CI to predictions in some cases", {
                eta_hat_ri = predict_eta_lmer(fit_ri, c = c, x = x, interval = TRUE),
                eta_hat_rs = predict_eta_lmer(fit_rs, c = c, x = x, interval = TRUE),
                eta_hat_mgcv = predict_eta_mgcv(fit_mgcv, c = c, x = x, interval = TRUE),
-               eta_hat_fdapace = predict_eta_fdapace(fit_fdapace, c = c, x = x, interval = TRUE))
-
+               eta_hat_fdapace = predict_eta_fdapace(fit_fdapace, c = c, x = x, interval = TRUE),
+               eta_hat_bayesFPCA = predict_eta_bayesFPCA(fit_bayesFPCA, c = c, x = x, interval = TRUE))
 
 
     pred_data %>%
@@ -201,6 +205,18 @@ test_that("can add CI to predictions in some cases", {
         geom_point(aes(y = y), data = data_fcrs) + 
         facet_wrap(vars(c))
 
+    pred_data %>%
+        ggplot(aes(x = x)) +
+        geom_line(aes(y = eta_hat_bayesFPCA$estimate)) +
+        geom_ribbon(aes(ymin = eta_hat_bayesFPCA$lower, ymax = eta_hat_bayesFPCA$upper), alpha = 0.2) +
+        geom_point(aes(y = y), data = data_fcrs) + 
+        facet_wrap(vars(c))
+    #' wide confidence bands in all cases
+
+    fit_bayesFPCA$mod$cumulated_pve
+    #' only identifying one FPC
+    #' possible would work better with normalisation
+    #' of the Ys?
 
 
     ydata <- tibble(.id = data_fcrs$c,

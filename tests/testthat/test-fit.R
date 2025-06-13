@@ -47,6 +47,7 @@ test_that("fitting works with different methods", {
 
     system.time(mod_bayesFPCA <- fit_mod_bayesFPCA(data))
 
+
     
     pred_data <- eta_data %>%
         mutate(eta_hat_fdapace = predict_eta_fdapace(mod_fdapace, c, x),
@@ -215,8 +216,7 @@ test_that("can add CI to predictions in some cases", {
 
     fit_bayesFPCA$mod$cumulated_pve
     #' only identifying one FPC
-    #' possible would work better with normalisation
-    #' of the Ys?
+
 
 
     ydata <- tibble(.id = data_fcrs$c,

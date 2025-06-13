@@ -1,7 +1,3 @@
-#' TODO: still need to check if the code below will
-#' work if the time domain is not [0, 1]
-#' May need to standardise first.
-
 #' @export
 fit_mod_bayesFPCA <- function(data,
                               optns = list(methodChooseL = "PVE",
@@ -25,7 +21,7 @@ fit_mod_bayesFPCA <- function(data,
          
 }
 
-#' modified from bayesFPCA:::mfpc_orthgn
+#' modified from bayesFPCA:::fpc_orthgn
 #' to instead predict using only the first L PCs
 find_Y_hat_L <- function(mod, L, level = 0.95) {
     Psi_hat <- mod$list_Psi_hat[, 1:L, drop = FALSE]

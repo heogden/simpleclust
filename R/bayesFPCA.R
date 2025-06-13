@@ -2,13 +2,14 @@
 fit_mod_bayesFPCA <- function(data,
                               optns = list(methodChooseL = "PVE",
                                            PVEthreshold = 95,
-                                           Lmax = 5)) {
+                                           Lmax = 5,
+                                           K = NULL)) {
     x_min <- min(data$x)
     x_max <- max(data$x)
     x_norm <- (data$x - x_min) / (x_max - x_min)
     time_obs <- split(x_norm, data$c)
     Y <- split(data$y, data$c)
-    mod <- bayesFPCA::run_vmp_fpca(time_obs, Y, L = optns$Lmax, verbose = FALSE)
+    mod <- bayesFPCA::run_vmp_fpca(time_obs, Y, L = optns$Lmax, K = optns$K, verbose = FALSE)
 
     if(optns$methodChooseL == "PVE")
         L <- sum(mod$cumulated_pve < optns$PVEthreshold) + 1

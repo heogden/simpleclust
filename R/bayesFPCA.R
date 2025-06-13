@@ -23,15 +23,15 @@ fit_mod_bayesFPCA <- function(data,
 
 #' modified from bayesFPCA:::fpc_orthgn
 #' to instead predict using only the first L PCs
+#' remove contribution E_q_sigsq_eps from sd_vec_i,
+#' to give CI for mean trajectory, not for observations
 find_Y_hat_L <- function(mod, L, level = 0.95) {
     Psi_hat <- mod$list_Psi_hat[, 1:L, drop = FALSE]
     Zeta_hat <- mod$Zeta_hat[, 1:L, drop = FALSE]
     Cov_zeta_hat <- lapply(mod$Cov_zeta_hat, function(A){A[1:L, 1:L, drop = FALSE]})
 
     alpha <- (1 - level) / 2
-    
-    E_q_sigsq_eps <- mod$E_q_sigsq_eps
-    
+        
     mu_hat <- mod$mu_hat
     N <- nrow(Zeta_hat)
     
@@ -41,7 +41,7 @@ find_Y_hat_L <- function(mod, L, level = 0.95) {
     for (i in 1:N) {
         Y_hat[[i]] <- as.numeric(mu_hat + Psi_hat %*% Zeta_hat[i, ])
         sd_vec_i <- sqrt(diag(tcrossprod(Psi_hat %*% 
-                                         Cov_zeta_hat[[i]], Psi_hat)) + E_q_sigsq_eps)
+                                         Cov_zeta_hat[[i]], Psi_hat)))
         Y_low[[i]] <- Y_hat[[i]] + qnorm(alpha) * sd_vec_i
         Y_upp[[i]] <- Y_hat[[i]] + qnorm(1 - alpha) * sd_vec_i
 

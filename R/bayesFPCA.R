@@ -32,7 +32,7 @@ find_Y_hat_L <- function(mod, L, level = 0.95) {
     Zeta_hat <- mod$Zeta_hat[, 1:L, drop = FALSE]
     Cov_zeta_hat <- lapply(mod$Cov_zeta_hat, function(A){A[1:L, 1:L, drop = FALSE]})
 
-    alpha <- 1 - level / 2
+    alpha <- (1 - level) / 2
     
     E_q_sigsq_eps <- mod$E_q_sigsq_eps
     

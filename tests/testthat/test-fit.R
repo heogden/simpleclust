@@ -53,7 +53,6 @@ test_that("fitting works with different methods", {
                                                             Lmax = 1,
                                                             K = NULL,
                                                             seed = NULL))
-
     
     pred_data <- eta_data %>%
         mutate(eta_hat_fdapace = predict_eta_fdapace(mod_fdapace, c, x),
@@ -64,7 +63,8 @@ test_that("fitting works with different methods", {
                eta_hat_rs = predict_eta_lmer(mod_rs, c, x),
                eta_hat_gamm_ri = predict_eta_mgcv(mod_gamm_ri, as.factor(c), x),
                eta_hat_gamm_rs = predict_eta_mgcv(mod_gamm_rs, as.factor(c), x),
-               eta_hat_bayesFPCA = predict_eta_bayesFPCA(mod_bayesFPCA, c, x)
+               eta_hat_bayesFPCA = predict_eta_bayesFPCA(mod_bayesFPCA, c, x),
+               eta_hat_bayesFPCA_1 = predict_eta_bayesFPCA(mod_bayesFPCA_1, c, x)
                )
     #' ignoring random terms in gamm.
     #' Could try fitting with gam or bam instead, using special terms

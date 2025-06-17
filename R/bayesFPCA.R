@@ -10,12 +10,19 @@ fit_mod_bayesFPCA <- function(data,
     x_norm <- (data$x - x_min) / (x_max - x_min)
     time_obs <- split(x_norm, data$c)
     Y <- split(data$y, data$c)
-    mod <- bayesFPCA::run_vmp_fpca(time_obs, Y, L = optns$Lmax, K = optns$K, verbose = FALSE, seed = optns$seed)
-
-    if(optns$methodChooseL == "PVE")
-        L <- sum(mod$cumulated_pve < optns$PVEthreshold) + 1
-    else
-        stop(paste0("methodChooseL ", optns$methodChooseL, " not yet implemented"))
+    if(optns$Lmax > 1) {
+        mod <- bayesFPCA::run_vmp_fpca(time_obs, Y, L = optns$Lmax, K = optns$K, verbose = FALSE, seed = optns$seed)
+        
+        if(optns$methodChooseL == "PVE")
+            L <- sum(mod$cumulated_pve < optns$PVEthreshold) + 1
+        else
+            stop(paste0("methodChooseL ", optns$methodChooseL, " not yet implemented"))
+    }
+    else {
+        #' doesn't work with L = 1, so do with L = 2 but then use only first component
+        mod <- bayesFPCA::run_vmp_fpca(time_obs, Y, L = 2, K = optns$K, verbose = FALSE, seed = optns$seed)
+        L <- 1
+    }
     
     list(mod = mod,
          L = L,

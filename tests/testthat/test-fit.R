@@ -47,6 +47,12 @@ test_that("fitting works with different methods", {
 
     system.time(mod_bayesFPCA <- fit_mod_bayesFPCA(data))
 
+    #' can fit with L = 1 for bayesFPCA
+    mod_bayesFPCA_1 <- fit_mod_bayesFPCA(data, optns = list(methodChooseL = "PVE",
+                                                            PVEthreshold = 100,
+                                                            Lmax = 1,
+                                                            K = NULL,
+                                                            seed = NULL))
 
     
     pred_data <- eta_data %>%

@@ -1,13 +1,13 @@
 #' @export
-fit_mod_flexl <- function(data, nbasis = 10) {
-    flexl:::fit_flexl(data, nbasis)
+fit_mod_adastrumm <- function(data, nbasis = 10) {
+    adastrumm:::fit_adastrumm(data, nbasis)
 }
 
 #' @export
-predict_eta_flexl <- function(mod, c, x, interval = FALSE,
+predict_eta_adastrumm <- function(mod, c, x, interval = FALSE,
                               level = 0.95, samples = NULL,
                               n_samples = 1000) {
-    flexl:::predict_flexl(mod, newdata = list(c = c, x = x),
+    adastrumm:::predict_adastrumm(mod, newdata = list(c = c, x = x),
                           interval = interval, level = level,
                           samples = samples, n_samples = n_samples)
 }
@@ -15,7 +15,7 @@ predict_eta_flexl <- function(mod, c, x, interval = FALSE,
 
 #' this is not normalised
 #' @export
-get_efunction_flexl <- function(mod, i) {
+get_efunction_adastrumm <- function(mod, i) {
     function(x) {
         mod$f(x)[,i]
     }
@@ -24,7 +24,7 @@ get_efunction_flexl <- function(mod, i) {
 
 
 #' @export
-get_GP_fpc_flexl <- function(mod) {
+get_GP_fpc_adastrumm <- function(mod) {
     norm <- mod$norm
     m <- function(x) {
         x_star <- (x - norm$m_x) / norm$s_x 
@@ -39,13 +39,13 @@ get_GP_fpc_flexl <- function(mod) {
 }
 
 #' @export
-get_GP_emp_flexl <- function(mod) {
-    get_GP_emp(predict_eta_flexl, c_poss = unique(mod$data$c), mod = mod)
+get_GP_emp_adastrumm <- function(mod) {
+    get_GP_emp(predict_eta_adastrumm, c_poss = unique(mod$data$c), mod = mod)
 }
 
 #' @export
-get_GP_flexl <- function(mod, x) {
-    list(FPC = get_GP_fpc_flexl(mod)(x),
-         Empirical = get_GP_emp_flexl(mod)(x))
+get_GP_adastrumm <- function(mod, x) {
+    list(FPC = get_GP_fpc_adastrumm(mod)(x),
+         Empirical = get_GP_emp_adastrumm(mod)(x))
 }
 

@@ -19,7 +19,7 @@ fit_mod_bayesFPCA <- function(data,
             stop(paste0("methodChooseL ", optns$methodChooseL, " not yet implemented"))
     }
     else {
-        #' doesn't work with L = 1, so do with L = 2 but then use only first component
+        ## doesn't work with L = 1, so do with L = 2 but then use only first component
         mod <- bayesFPCA::run_vmp_fpca(time_obs, Y, L = 2, K = optns$K, verbose = FALSE, seed = optns$seed)
         L <- 1
     }
@@ -121,4 +121,21 @@ predict_eta_bayesFPCA <- function(mod_full, c, x, interval = FALSE, level = 0.95
         mutate(pred = predict_eta_bayesFPCA_one_c(Y_hat_L, eval_points, c[1], x, interval = interval))
 
     pred_table$pred
+}
+
+#' @export
+get_efunction_bayesFPCA <- function(mod_full, i) {
+    mod <- mod_full$mod
+    eval_points <- mod$time_g
+    norm <- mod_full$norm
+    
+    Psi_i <- mod$list_Psi[,i]
+    
+    Psi_i_fun <- splinefun(eval_points, Psi_i)
+   
+    efunction <- function(x) {
+        x_norm <- (x - norm$x_min) / (norm$x_max - norm$x_min)
+        Psi_i_fun(x_norm)
+    }
+    efunction
 }

@@ -1,4 +1,4 @@
 library(testthat)
-library(fcrs)
+library(simpleclust)
 
-test_check("fcrs")
+test_check("simpleclust")

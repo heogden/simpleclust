@@ -34,8 +34,8 @@ test_that("fitting works with different methods", {
     system.time(mod_refund <- fit_mod_refund(data))
     system.time(mod_refund_ccb <- fit_mod_refund(data, "ccb.fpc", n.boot = 25))
 
-    system.time(mod_flexl <- fit_mod_flexl(data))
-    GP_flexl <- get_GP_flexl(mod_flexl, x_grid)
+    system.time(mod_adastrumm <- fit_mod_adastrumm(data))
+    GP_adastrumm <- get_GP_adastrumm(mod_adastrumm, x_grid)
 
 
     system.time(mod_ri <- fit_mod_lmer(data, random_slope = FALSE))
@@ -58,7 +58,7 @@ test_that("fitting works with different methods", {
         mutate(eta_hat_fdapace = predict_eta_fdapace(mod_fdapace, c, x),
                eta_hat_refund = predict_eta_refund(mod_refund, c, x),
                eta_hat_refund_ccb = predict_eta_refund(mod_refund_ccb, c, x),
-               eta_hat_flexl = predict_eta_flexl(mod_flexl, c, x),
+               eta_hat_adastrumm = predict_eta_adastrumm(mod_adastrumm, c, x),
                eta_hat_ri = predict_eta_lmer(mod_ri, c, x),
                eta_hat_rs = predict_eta_lmer(mod_rs, c, x),
                eta_hat_gamm_ri = predict_eta_mgcv(mod_gamm_ri, as.factor(c), x),
@@ -86,12 +86,13 @@ test_that("fitting works with different methods", {
         group_by(method) %>%
         summarise(MSE = mean(SE))
     #' fdapace does slighly better than refund here
-    #' flexl does better than either other approach
+    #' adastrumm does better than either other approach
     #' It matches ri model well
 
     #' check estimated eigenfunctions
     curve(-get_efunction_fdapace(mod_fdapace, 1)(x), from = 0, to = 1)
-    curve(get_efunction_flexl(mod_flexl, 1)(x)/0.408, add = TRUE, col = 3)
+    curve(get_efunction_bayesFPCA(mod_bayesFPCA_1, 1)(x), add = TRUE, col = 2)
+    curve(get_efunction_adastrumm(mod_adastrumm, 1)(x)/0.56, add = TRUE, col = 3)
     abline(h = 1, lty = 2)
 
     #' RSS
@@ -99,16 +100,16 @@ test_that("fitting works with different methods", {
         mutate(eta_hat_fdapace = predict_eta_fdapace(mod_fdapace, c, x),
                eta_hat_refund = predict_eta_refund(mod_refund, c, x),
                eta_hat_refund_ccb = predict_eta_refund(mod_refund_ccb, c, x),
-               eta_hat_flexl = predict_eta_flexl(mod_flexl, c, x)) %>%
+               eta_hat_adastrumm = predict_eta_adastrumm(mod_adastrumm, c, x)) %>%
         mutate(ss_fdapace = (y - eta_hat_fdapace)^2,
                ss_refund = (y - eta_hat_refund)^2,
                ss_refund_ccb = (y - eta_hat_refund_ccb)^2,
-               ss_flexl = (y - eta_hat_flexl)^2,
+               ss_adastrumm = (y - eta_hat_adastrumm)^2,
                ss_true = (y - eta)^2) %>%
         summarise(rss_fdapace = sum(ss_fdapace),
                   rss_refund = sum(ss_refund),
                   rss_refund_ccb = sum(ss_refund_ccb),
-                  rss_flexl = sum(ss_flexl),
+                  rss_adastrumm = sum(ss_adastrumm),
                   rss_true = sum(ss_true))
     #' fdapace has higher RSS than truth!
     #' refund_ccb has the lowest RSS: looks like it is overfitting
@@ -130,29 +131,29 @@ test_that("can add CI to predictions in some cases", {
     
 
     times <- as.numeric(colnames(Y.sub))
-    data_fcrs <- tibble(c = row(Y.sub)[!is.na(Y.sub)],
+    data_simpleclust <- tibble(c = row(Y.sub)[!is.na(Y.sub)],
                         y = Y.sub[!is.na(Y.sub)],
                         x = times[col(Y.sub)[!is.na(Y.sub)]])
 
-    fit_fdapace <- fit_mod_fdapace(data_fcrs)
-    fit_flexl <- fit_mod_flexl(data_fcrs) #' k = 2
-    fit_refund <- fit_mod_refund(data_fcrs) #' k = 4
-    fit_refund_ccb <- fit_mod_refund(data_fcrs, method = "ccb.fpc") #' k = 4
-    fit_ri <- fit_mod_lmer(data_fcrs, FALSE)
-    fit_rs <- fit_mod_lmer(data_fcrs, TRUE)
+    fit_fdapace <- fit_mod_fdapace(data_simpleclust)
+    fit_adastrumm <- fit_mod_adastrumm(data_simpleclust) #' k = 2
+    fit_refund <- fit_mod_refund(data_simpleclust) #' k = 4
+    fit_refund_ccb <- fit_mod_refund(data_simpleclust, method = "ccb.fpc") #' k = 4
+    fit_ri <- fit_mod_lmer(data_simpleclust, FALSE)
+    fit_rs <- fit_mod_lmer(data_simpleclust, TRUE)
 
-    fit_bayesFPCA <- fit_mod_bayesFPCA(data_fcrs)
+    fit_bayesFPCA <- fit_mod_bayesFPCA(data_simpleclust)
     
-    system.time(fit_mgcv <- fit_mod_mgcv(data_fcrs))
-    system.time(fit_mgcv_bam <- fit_mod_mgcv(data_fcrs, bam = TRUE))
+    system.time(fit_mgcv <- fit_mod_mgcv(data_simpleclust))
+    system.time(fit_mgcv_bam <- fit_mod_mgcv(data_simpleclust, bam = TRUE))
 
 
-    x_pred_data <- crossing(c = unique(data_fcrs$c),
-                            x = seq(min(data_fcrs$x), max(data_fcrs$x), length.out = 100))
+    x_pred_data <- crossing(c = unique(data_simpleclust$c),
+                            x = seq(min(data_simpleclust$x), max(data_simpleclust$x), length.out = 100))
     
     
     pred_data <- x_pred_data %>%
-        mutate(eta_hat_flexl = predict_eta_flexl(fit_flexl, c = c, x = x, interval = TRUE),
+        mutate(eta_hat_adastrumm = predict_eta_adastrumm(fit_adastrumm, c = c, x = x, interval = TRUE),
                eta_hat_refund = predict_eta_refund(fit_refund, c = c, x = x, interval = TRUE),
                eta_hat_refund_ccb = predict_eta_refund(fit_refund_ccb, c = c, x = x, interval = TRUE),
                eta_hat_ri = predict_eta_lmer(fit_ri, c = c, x = x, interval = TRUE),
@@ -164,9 +165,9 @@ test_that("can add CI to predictions in some cases", {
 
     pred_data %>%
         ggplot(aes(x = x)) +
-        geom_line(aes(y = eta_hat_flexl$estimate)) +
-        geom_ribbon(aes(ymin = eta_hat_flexl$lower, ymax = eta_hat_flexl$upper), alpha = 0.2) +
-        geom_point(aes(y = y), data = data_fcrs) + 
+        geom_line(aes(y = eta_hat_adastrumm$estimate)) +
+        geom_ribbon(aes(ymin = eta_hat_adastrumm$lower, ymax = eta_hat_adastrumm$upper), alpha = 0.2) +
+        geom_point(aes(y = y), data = data_simpleclust) + 
         facet_wrap(vars(c))
 
     
@@ -174,49 +175,49 @@ test_that("can add CI to predictions in some cases", {
         ggplot(aes(x = x)) +
         geom_line(aes(y = eta_hat_refund$estimate)) +
         geom_ribbon(aes(ymin = eta_hat_refund$lower, ymax = eta_hat_refund$upper), alpha = 0.2) +
-        geom_point(aes(y = y), data = data_fcrs) + 
+        geom_point(aes(y = y), data = data_simpleclust) + 
         facet_wrap(vars(c))
 
     pred_data %>%
         ggplot(aes(x = x)) +
         geom_line(aes(y = eta_hat_refund_ccb$estimate)) +
         geom_ribbon(aes(ymin = eta_hat_refund_ccb$lower, ymax = eta_hat_refund_ccb$upper), alpha = 0.2) +
-        geom_point(aes(y = y), data = data_fcrs) + 
+        geom_point(aes(y = y), data = data_simpleclust) + 
         facet_wrap(vars(c))
 
     pred_data %>%
         ggplot(aes(x = x)) +
         geom_line(aes(y = eta_hat_ri$estimate)) +
         geom_ribbon(aes(ymin = eta_hat_ri$lower, ymax = eta_hat_ri$upper), alpha = 0.2) +
-        geom_point(aes(y = y), data = data_fcrs) + 
+        geom_point(aes(y = y), data = data_simpleclust) + 
         facet_wrap(vars(c))
 
     pred_data %>%
         ggplot(aes(x = x)) +
         geom_line(aes(y = eta_hat_rs$estimate)) +
         geom_ribbon(aes(ymin = eta_hat_rs$lower, ymax = eta_hat_rs$upper), alpha = 0.2) +
-        geom_point(aes(y = y), data = data_fcrs) + 
+        geom_point(aes(y = y), data = data_simpleclust) + 
         facet_wrap(vars(c))
 
     pred_data %>%
         ggplot(aes(x = x)) +
         geom_line(aes(y = eta_hat_mgcv$estimate)) +
         geom_ribbon(aes(ymin = eta_hat_mgcv$lower, ymax = eta_hat_mgcv$upper), alpha = 0.2) +
-        geom_point(aes(y = y), data = data_fcrs) + 
+        geom_point(aes(y = y), data = data_simpleclust) + 
         facet_wrap(vars(c))
 
      pred_data %>%
         ggplot(aes(x = x)) +
         geom_line(aes(y = eta_hat_fdapace$estimate)) +
         geom_ribbon(aes(ymin = eta_hat_fdapace$lower, ymax = eta_hat_fdapace$upper), alpha = 0.2) +
-        geom_point(aes(y = y), data = data_fcrs) + 
+        geom_point(aes(y = y), data = data_simpleclust) + 
         facet_wrap(vars(c))
 
     pred_data %>%
         ggplot(aes(x = x)) +
         geom_line(aes(y = eta_hat_bayesFPCA$estimate)) +
         geom_ribbon(aes(ymin = eta_hat_bayesFPCA$lower, ymax = eta_hat_bayesFPCA$upper), alpha = 0.2) +
-        geom_point(aes(y = y), data = data_fcrs) + 
+        geom_point(aes(y = y), data = data_simpleclust) + 
         facet_wrap(vars(c))
     #' wide confidence bands in all cases
 
@@ -225,9 +226,9 @@ test_that("can add CI to predictions in some cases", {
 
 
 
-    ydata <- tibble(.id = data_fcrs$c,
-                    .index = data_fcrs$x,
-                    .value = data_fcrs$y)
+    ydata <- tibble(.id = data_simpleclust$c,
+                    .index = data_simpleclust$x,
+                    .value = data_simpleclust$y)
 
     Fit.MM_ydata = fpca.sc(ydata = ydata, var = TRUE)
     #' fits with 4 PCs

@@ -243,7 +243,7 @@ test_that("can add CI to predictions in some cases", {
 
 #' not best way to do this!
 #' to get sitar simualtion code
-source("../../../fcr_simstudy/R/simulate.R")
+source("../../../simpleclustsim/R/simulate.R")
 
 test_that("can reduce fitting time for slow case for mgcv with bam", {
 
@@ -286,6 +286,33 @@ test_that("sitar fitting works", {
         geom_line(aes(y = mu_c), linetype = "dashed") +
         geom_line(aes(y = mu_c_hat)) +
         facet_wrap(vars(c))
+    
+})
+
+
+test_that("MME fitting works", {
+    data_full <- simulate("sitar", list(n_clusters = 100, n_obs_per_cluster = 10, dropout = 0), 1)
+    data <- data_full$data
+
+    mod_pop <- fit_mod_mm(1:100, data, start = c(a1 = 60, b1 = 530, c1 = 50))
+
+    mod <- fit_mod_mme(data, start = coef(mod_pop))
+
+    pred_data <- data_full$pred_data %>%
+        mutate(mu_c_hat = predict_eta_mme(mod, c, x, interval = FALSE),
+               mu_hat = predict(mod_pop, newdata = data.frame(x = x)))
+
+    pred_data %>%
+        filter(c <= 20) %>%
+        ggplot(aes(x = x)) +
+        geom_line(aes(y = mu_c), linetype = "dashed") +
+        geom_line(aes(y = mu_c_hat)) +
+        geom_line(aes(y = mu_hat), colour = "red") +
+        geom_point(aes(y = y), data = data %>% filter(c <= 20)) + 
+        facet_wrap(vars(c), scales = "free")
+    #' fit is very bad, with lots of failures, for this simulated sitar data
+    #' probably due to the importance of the starting parameters
+    #' and/or scaling of variables x and y
     
 })
 

@@ -43,3 +43,57 @@ predict_eta_face <- function(mod, c, x, interval = FALSE, level = 0.95) {
 
     pred_table$pred
 }
+
+
+#' @export
+get_efunction_face <- function(mod, i) {
+    x <- mod$mod$argvals.new
+    delta_i <- mod$mod$eigenfunctions[, i]
+    splinefun(x, delta_i)
+}
+
+#' @export
+get_GP_fpc_face <- function(mod) {
+    K <- mod$mod$npc
+    f0 <- function(x) {
+        splinefun(mod$mod$argvals.new, mod$mod$mu.new)(x)
+    }
+    f <- function(x) {
+        sapply(1:K, function(i){ sqrt(mod$mod$eigenfunctions[i]) * get_efunction_face(mod, i)(x) })
+    }
+    get_GP_fpc(f0, f)
+}
+
+#' @export
+get_GP_emp_face <- function(mod) {
+    get_GP_emp(predict_eta_face, c_poss = 1:nrow(mod$xiEst), mod = mod)
+}
+
+#' @export
+get_GP_direct_face <- function(mod) {
+    x_grid <- mod$mod$argvals.new
+    m_grid <- mod$mod$mu.new
+    C_grid <- mod$mod$Chat.new
+
+
+    m_fun <- splinefun(x_grid, m_grid, method = "natural")
+    
+    function(x) {
+        xo <- expand.grid(x, x)
+        C_full <- akima::bicubic(x_grid, x_grid, C_grid, x0 = xo[,1],
+                                 y0 = xo[,2])$z
+        C <- matrix(C_full, nrow = length(x))
+
+        list(x_poss = x,
+             m = m_fun(x),
+             C = C)
+    }
+}
+
+
+#' @export
+get_GP_face <- function(mod, x) {
+    list(FPC = get_GP_fpc_face(mod)(x),
+         Empirical = get_GP_emp_face(mod)(x),
+         Direct = get_GP_direct_face(mod)(x))
+}

@@ -59,14 +59,15 @@ get_GP_fpc_face <- function(mod) {
         splinefun(mod$mod$argvals.new, mod$mod$mu.new)(x)
     }
     f <- function(x) {
-        sapply(1:K, function(i){ sqrt(mod$mod$eigenfunctions[i]) * get_efunction_face(mod, i)(x) })
+        sapply(1:K, function(i){ sqrt(mod$mod$eigenvalues[i]) * get_efunction_face(mod, i)(x) })
     }
     get_GP_fpc(f0, f)
 }
 
 #' @export
 get_GP_emp_face <- function(mod) {
-    get_GP_emp(predict_eta_face, c_poss = 1:nrow(mod$xiEst), mod = mod)
+    n_c <- length(unique(mod$data$c))
+    get_GP_emp(predict_eta_face, c_poss = 1:n_c, mod = mod)
 }
 
 #' @export

@@ -13,6 +13,7 @@ Imports:
     adastrumm,
     akima,
     hbgd,
+    face,
     fdapace,
     gammit, 
     lme4,

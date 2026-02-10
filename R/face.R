@@ -53,7 +53,7 @@ get_efunction_face <- function(mod, i) {
 }
 
 #' @export
-get_GP_fpc_face <- function(mod) {
+get_fun_face <- function(mod) {
     K <- mod$mod$npc
     f0 <- function(x) {
         splinefun(mod$mod$argvals.new, mod$mod$mu.new)(x)
@@ -61,7 +61,14 @@ get_GP_fpc_face <- function(mod) {
     f <- function(x) {
         sapply(1:K, function(i){ sqrt(mod$mod$eigenvalues[i]) * get_efunction_face(mod, i)(x) })
     }
-    get_GP_fpc(f0, f)
+    list(K = K, f0 = f0, f = f)
+}
+
+
+#' @export
+get_GP_fpc_face <- function(mod) {
+    fun <- get_fun_face(mod)
+    get_GP_fpc(fun$f0, fun$f)
 }
 
 #' @export
@@ -97,4 +104,12 @@ get_GP_face <- function(mod, x) {
     list(FPC = get_GP_fpc_face(mod)(x),
          Empirical = get_GP_emp_face(mod)(x),
          Direct = get_GP_direct_face(mod)(x))
+}
+
+#' @export
+get_fpc_face <- function(mod, x) {
+    fun <- get_fun_face(mod)
+    list(K = fun$K,
+         f0 = fun$f0(x),
+         f = fun$f(x))
 }

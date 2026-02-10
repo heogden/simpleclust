@@ -75,23 +75,15 @@ get_efunction_fdapace <- function(mod, i) {
 }
 
 #' @export
-get_fun_fdapace <- function(mod) {
+get_GP_fpc_fdapace <- function(mod) {
     K <- mod$selectK
-
     f0 <- function(x) {
         splinefun(mod$workGrid, mod$mu)(x)
     }
     f <- function(x) {
         sapply(1:K, function(i){ sqrt(mod$lambda[i]) * get_efunction_fdapace(mod, i)(x) })
     }
-    list(K = K, f0 = f0, f = f)
-}
-
-
-#' @export
-get_GP_fpc_fdapace <- function(mod) {
-    fun <- get_fun_fdapace(mod)
-    get_GP_fpc(fun$f0, fun$f)
+    get_GP_fpc(f0, f)
 }
 
 #' @export
@@ -127,12 +119,3 @@ get_GP_fdapace <- function(mod, x) {
          Empirical = get_GP_emp_fdapace(mod)(x),
          Direct = get_GP_direct_fdapace(mod)(x))
 }
-
-#' @export
-get_fpc_fdapace <- function(mod, x) {
-    fun <- get_fun_fdapace(mod)
-    list(K = fun$K,
-         f0 = fun$f0(x),
-         f = fun$f(x))
-}
-

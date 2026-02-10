@@ -24,9 +24,9 @@ get_efunction_adastrumm <- function(mod, i) {
 
 
 #' @export
-get_fun_adastrumm <- function(mod) {
+get_GP_fpc_adastrumm <- function(mod) {
     norm <- mod$norm
-    f0<- function(x) {
+    m <- function(x) {
         x_star <- (x - norm$m_x) / norm$s_x 
         y_star <- mod$f0(x_star)
         norm$m_y + norm$s_y * y_star
@@ -35,15 +35,7 @@ get_fun_adastrumm <- function(mod) {
         x_star <- (x - norm$m_x) / norm$s_x 
         norm$s_y *  mod$f(x_star)
     }
-    list(K = mod$k, f0 = f0, f = f)
-}
-
-
-#' @export
-get_GP_fpc_adastrumm <- function(mod) {
-    fun <- get_fun_adastrumm(mod)
-    get_GP_fpc(fun$f0, fun$f)
-
+    get_GP_fpc(m, f)
 }
 
 #' @export
@@ -57,10 +49,3 @@ get_GP_adastrumm <- function(mod, x) {
          Empirical = get_GP_emp_adastrumm(mod)(x))
 }
 
-#' @export
-get_fpc_adastrumm <- function(mod, x) {
-    fun <- get_fun_adastrumm(mod)
-    list(K = fun$K,
-         f0 = fun$f0(x),
-         f = fun$f(x))
-}

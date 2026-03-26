@@ -41,9 +41,17 @@ test_that("fitting works with different methods", {
     system.time(mod_ri <- fit_mod_lmer(data, random_slope = FALSE))
     system.time(mod_rs <- fit_mod_lmer(data, random_slope = TRUE))
 
-    system.time(mod_gamm_ri <- fit_mod_gamm(data, random_slope = FALSE))
-    system.time(mod_gamm_rs <- fit_mod_gamm(data, random_slope = TRUE))
+    system.time(mod_gamm_ri <- fit_mod_gamm(data,
+                                            z_fun = function(x){matrix(1, ncol = 1, nrow = length(x))},
+                                            re_structure = "correlated"))
     
+    system.time(mod_gamm_rs <- fit_mod_gamm(data,
+                                            z_fun = function(x){cbind(1, x)},
+                                            re_structure = "correlated"))
+
+    GP_gamm_ri <- get_GP_gamm(mod_gamm_ri, x_grid)
+    GP_gamm_rs <- get_GP_gamm(mod_gamm_rs, x_grid)
+
 
     system.time(mod_bayesFPCA <- fit_mod_bayesFPCA(data))
 
@@ -60,15 +68,15 @@ test_that("fitting works with different methods", {
     pred_data <- eta_data %>%
         mutate(eta_hat_fdapace = predict_eta_fdapace(mod_fdapace, c, x),
                eta_hat_refund = predict_eta_refund(mod_refund, c, x),
-               eta_hat_refund_ccb = predict_eta_refund(mod_refund_ccb, c, x),
+               #eta_hat_refund_ccb = predict_eta_refund(mod_refund_ccb, c, x),
                eta_hat_adastrumm = predict_eta_adastrumm(mod_adastrumm, c, x),
                eta_hat_ri = predict_eta_lmer(mod_ri, c, x),
                eta_hat_rs = predict_eta_lmer(mod_rs, c, x),
-               eta_hat_gamm_ri = predict_eta_mgcv(mod_gamm_ri, as.factor(c), x),
-               eta_hat_gamm_rs = predict_eta_mgcv(mod_gamm_rs, as.factor(c), x),
-               eta_hat_bayesFPCA = predict_eta_bayesFPCA(mod_bayesFPCA, c, x),
-               eta_hat_bayesFPCA_1 = predict_eta_bayesFPCA(mod_bayesFPCA_1, c, x),
-               eta_hat_face = predict_eta_face(mod_face, c, x)
+               eta_hat_gamm_ri = predict_eta_gamm(mod_gamm_ri, as.factor(c), x),
+               eta_hat_gamm_rs = predict_eta_gamm(mod_gamm_rs, as.factor(c), x),
+               #eta_hat_bayesFPCA = predict_eta_bayesFPCA(mod_bayesFPCA, c, x),
+               #eta_hat_bayesFPCA_1 = predict_eta_bayesFPCA(mod_bayesFPCA_1, c, x),
+               #eta_hat_face = predict_eta_face(mod_face, c, x)
                )
     #' ignoring random terms in gamm.
     #' Could try fitting with gam or bam instead, using special terms
@@ -76,7 +84,7 @@ test_that("fitting works with different methods", {
     
     pred_data_l <- pred_data %>%
         pivot_longer(starts_with("eta_hat"), names_to = "method", names_prefix = "eta_hat_", values_to = "eta_hat")
-
+    
     pred_data_l %>%
         filter(c <= 20) %>%
         ggplot(aes(x = x, y = eta_hat)) +

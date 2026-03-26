@@ -12,16 +12,6 @@ fit_mod_mgcv <- function(data, nbasis  = 10, bam = FALSE, discrete = FALSE) {
 }
 
 #' @export
-fit_mod_gamm <- function(data, nbasis = 10, random_slope = FALSE) {
-    data$c <- as.factor(data$c)
-    if(random_slope)
-        mgcv::bam(y ~ s(x, k = nbasis) + s(c, bs = "re") + s(c, x, bs = "re"), data = data)
-    else
-        mgcv::bam(y ~ s(x, k = nbasis) + s(c, bs = "re"), data = data)
-}
-
-
-#' @export
 predict_eta_mgcv <- function(mod, c, x, interval = FALSE,
                              level = 0.95, samples = NULL,
                              n_samples = 1000) {

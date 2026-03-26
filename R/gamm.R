@@ -1,0 +1,279 @@
+#'@export
+fit_mod_gamm <- function(data, nbasis = 10, z_fun,
+                         re_structure = c("correlated", "independent"),
+                         method = "REML",
+                         ...) {
+  re_structure <- match.arg(re_structure)
+
+  req <- c("c", "x", "y")
+  miss <- setdiff(req, names(data))
+  if (length(miss) > 0) {
+    stop("data must contain columns: ", paste(req, collapse = ", "),
+         ". Missing: ", paste(miss, collapse = ", "))
+  }
+
+  dat <- data
+  dat$c <- as.factor(dat$c)
+
+  Z <- z_fun(dat$x)
+  if (is.vector(Z)) {
+    Z <- matrix(Z, ncol = 1)
+  }
+  Z <- as.matrix(Z)
+
+  if (nrow(Z) != nrow(dat)) {
+    stop("z_fun(data$x) must return one row per row of data.")
+  }
+  if (ncol(Z) < 1) {
+    stop("z_fun(data$x) must return at least one column.")
+  }
+  if (!is.numeric(Z)) {
+    stop("z_fun(data$x) must return a numeric vector or matrix.")
+  }
+  if (any(!is.finite(Z))) {
+    stop("z_fun(data$x) returned non-finite values.")
+  }
+
+  z_names <- paste0("z", seq_len(ncol(Z)))
+  colnames(Z) <- z_names
+  dat[z_names] <- Z
+
+  rand_form <- stats::as.formula(
+    paste("~", paste(z_names, collapse = " + "), "- 1")
+  )
+
+  rand_obj <- switch(
+    re_structure,
+    correlated  = nlme::pdSymm(rand_form),
+    independent = nlme::pdDiag(rand_form)
+  )
+
+  fixed_form <- stats::as.formula(
+    paste0("y ~ s(x, k = ", nbasis, ")")
+  )
+
+  fit <- mgcv::gamm(
+    formula = fixed_form,
+    random = list(c = rand_obj),
+    data = dat,
+    method = method,
+    ...
+  )
+
+  fit$z_fun <- z_fun
+  fit$z_names <- z_names
+  fit$nbasis <- nbasis
+  fit$re_structure <- re_structure
+  fit$group_var <- "c"
+  fit$data_used <- dat
+
+  fit
+}
+
+
+get_subject_ranef_gamm <- function(mod) {
+  if (is.null(mod$lme)) {
+    stop("mod must contain an lme component.")
+  }
+  if (is.null(mod$group_var)) {
+    stop("mod does not contain group_var.")
+  }
+
+  grp <- mod$group_var
+  re_all <- nlme::ranef(mod$lme)
+
+  re <- if (is.list(re_all) && !is.data.frame(re_all)) {
+    if (!(grp %in% names(re_all))) {
+      stop("ranef(mod$lme) returned multiple grouping levels, ",
+           "but no component named '", grp, "' was found.")
+    }
+    re_all[[grp]]
+  } else {
+    re_all
+  }
+
+  re_levels <- rownames(re)
+  re_levels <- sub("^.*/", "", re_levels)
+
+  re[[grp]] <- re_levels
+  rownames(re) <- NULL
+
+  re
+}
+
+#'@export
+predict_eta_gamm <- function(mod, c, x, interval = FALSE,
+                             level = 0.95, samples = NULL,
+                             n_samples = 1000) {
+  if (length(c) != length(x)) {
+    stop("c and x must have the same length.")
+  }
+  if (is.null(mod$z_fun)) {
+    stop("mod does not contain z_fun.")
+  }
+  if (is.null(mod$z_names)) {
+    stop("mod does not contain z_names.")
+  }
+  if (is.null(mod$gam) || is.null(mod$lme)) {
+    stop("mod must be an object returned by fit_mod_gamm().")
+  }
+  if (is.null(mod$group_var)) {
+    stop("mod does not contain group_var.")
+  }
+
+  grp <- mod$group_var
+  c <- as.character(c)
+
+  Z <- mod$z_fun(x)
+  if (is.vector(Z)) {
+    Z <- matrix(Z, ncol = 1)
+  }
+  Z <- as.matrix(Z)
+
+  if (nrow(Z) != length(x)) {
+    stop("mod$z_fun(x) must return one row per element of x.")
+  }
+  if (ncol(Z) != length(mod$z_names)) {
+    stop("mod$z_fun(x) returned ", ncol(Z), " columns, but model expects ",
+         length(mod$z_names), ".")
+  }
+  colnames(Z) <- mod$z_names
+
+  pred_gam <- stats::predict(
+    mod$gam,
+    newdata = data.frame(x = x),
+    se.fit = interval
+  )
+
+  if (interval) {
+    fixed_est <- as.numeric(pred_gam$fit)
+    fixed_se <- as.numeric(pred_gam$se.fit)
+  } else {
+    fixed_est <- as.numeric(pred_gam)
+  }
+
+  re <- get_subject_ranef_gamm(mod)
+
+  missing_re_cols <- setdiff(mod$z_names, names(re))
+  if (length(missing_re_cols) > 0) {
+    stop("Random-effects columns missing from ranef(mod$lme): ",
+         paste(missing_re_cols, collapse = ", "))
+  }
+
+  idx <- match(c, re[[grp]])
+  if (any(is.na(idx))) {
+    bad <- unique(c[is.na(idx)])
+    stop("The following grouping levels were not present in the fitted model: ",
+         paste(bad, collapse = ", "))
+  }
+
+  U <- as.matrix(re[idx, mod$z_names, drop = FALSE])
+  re_contrib <- rowSums(U * Z)
+  est <- fixed_est + re_contrib
+
+  if (!interval) {
+    return(est)
+  }
+
+  alpha <- (1 - level) / 2
+  h <- stats::qnorm(1 - alpha)
+
+  lower <- est - h * fixed_se
+  upper <- est + h * fixed_se
+
+  data.frame(
+    estimate = est,
+    lower = lower,
+    upper = upper
+  )
+}
+
+get_re_cov_gamm <- function(mod) {
+  if (is.null(mod$lme)) {
+    stop("mod must contain an lme component.")
+  }
+  if (is.null(mod$z_names)) {
+    stop("mod does not contain z_names.")
+  }
+
+  reStruct <- mod$lme$modelStruct$reStruct
+
+  block_names <- lapply(reStruct, function(b) nlme::Names(b))
+
+  hit <- vapply(
+    block_names,
+    function(nm) identical(sort(nm), sort(mod$z_names)),
+    logical(1)
+  )
+
+  if (sum(hit) != 1) {
+    stop("Could not uniquely identify subject random-effects block. ",
+         "Block coefficient names were: ",
+         paste(vapply(block_names, paste, collapse = ", ", character(1)),
+               collapse = " | "))
+  }
+
+  ## pdMatrix gives covariance relative to residual variance;
+  ## multiply by sigma^2 to get the covariance on the data scale
+  sigma2 <- mod$lme$sigma^2
+  D_rel <- as.matrix(nlme::pdMatrix(reStruct[[which(hit)]]))
+  D <- sigma2 * D_rel
+
+  D
+}
+
+
+get_GP_direct_gamm <- function(mod) {
+  if (is.null(mod$gam) || is.null(mod$lme)) {
+    stop("mod must be an object returned by fit_mod_gamm().")
+  }
+  if (is.null(mod$z_fun)) {
+    stop("mod does not contain z_fun.")
+  }
+  if (is.null(mod$z_names)) {
+    stop("mod does not contain z_names.")
+  }
+
+  D <- get_re_cov_gamm(mod)
+
+  function(x) {
+    m <- as.numeric(stats::predict(mod$gam, newdata = data.frame(x = x)))
+
+    Z <- mod$z_fun(x)
+    if (is.vector(Z)) {
+      Z <- matrix(Z, ncol = 1)
+    }
+    Z <- as.matrix(Z)
+
+    if (nrow(Z) != length(x)) {
+      stop("mod$z_fun(x) must return one row per element of x.")
+    }
+    if (ncol(Z) != ncol(D)) {
+      stop("mod$z_fun(x) returned ", ncol(Z),
+           " columns, but the fitted random-effects covariance has dimension ",
+           ncol(D), ".")
+    }
+
+    colnames(Z) <- mod$z_names
+    C <- Z %*% D %*% t(Z)
+
+    list(
+      x_poss = x,
+      m = m,
+      C = C
+    )
+  }
+}
+
+#' @export
+get_GP_emp_gamm <- function(mod) {
+    get_GP_emp(predict_eta_gamm, c_poss = unique(mod$data$c), mod = mod)
+}
+
+
+#' @export
+get_GP_gamm <- function(mod, x) {
+    list(Direct = get_GP_direct_gamm(mod)(x),
+         Empirical = get_GP_emp_gamm(mod)(x))
+}
+

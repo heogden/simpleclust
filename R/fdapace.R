@@ -55,8 +55,6 @@ predict_eta_fdapace_one_c <- function(mod, c, x, interval) {
 }
 
 #' @export
-#' @param interval is a dummy here, we don't output intervals, but
-#' if interval = TRUE will give in format expected for CI, with missing values
 predict_eta_fdapace <- function(mod, c, x, interval = FALSE) {
     pred_table <- tibble(x = x, c = c) %>%
         group_by(c) %>%

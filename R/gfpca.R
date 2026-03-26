@@ -2,7 +2,6 @@ find_data_gfpca <- function(data) {
     data.frame(id = as.integer(data$c), value = data$y, index = data$x)
 }
 
-#' @param method the method to use for model fitting, either "sampling" or "vb"
 #' @export
 fit_mod_gfpca <- function(method, data, npc, iter = 1000, warmup = 400,
                           keep_z_post = FALSE) {

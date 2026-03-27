@@ -270,10 +270,122 @@ get_GP_emp_gamm <- function(mod) {
     get_GP_emp(predict_eta_gamm, c_poss = unique(mod$data$c), mod = mod)
 }
 
+#' @export
+get_GP_emp_corrected_gamm <- function(mod) {
+  if (is.null(mod$gam) || is.null(mod$lme)) {
+    stop("mod must be an object returned by fit_mod_gamm().")
+  }
+  if (is.null(mod$z_fun)) {
+    stop("mod does not contain z_fun.")
+  }
+  if (is.null(mod$z_names)) {
+    stop("mod does not contain z_names.")
+  }
+  if (is.null(mod$group_var)) {
+    stop("mod does not contain group_var.")
+  }
+  if (is.null(mod$data_used)) {
+    stop("mod does not contain data_used.")
+  }
+
+  grp <- mod$group_var
+  dat <- mod$data_used
+
+  ## subject-specific BLUPs
+  re <- get_subject_ranef_gamm(mod)
+
+  missing_re_cols <- setdiff(mod$z_names, names(re))
+  if (length(missing_re_cols) > 0) {
+    stop("Random-effects columns missing from ranef(mod$lme): ",
+         paste(missing_re_cols, collapse = ", "))
+  }
+
+  U <- as.matrix(re[, mod$z_names, drop = FALSE])
+  subj_levels <- as.character(re[[grp]])
+  n_subj <- nrow(U)
+
+  ## fitted random-effects covariance D on data scale
+  D <- get_re_cov_gamm(mod)
+
+  ## fitted residual variance sigma^2
+  sigma2 <- mod$lme$sigma^2
+
+  ## average posterior covariance Var(u_i | y_i)
+  ## computed directly from the LMM formula
+  V_post_sum <- matrix(0, nrow = ncol(U), ncol = ncol(U))
+
+  dat_grp <- as.character(dat[[grp]])
+
+  for (id in subj_levels) {
+    idx <- which(dat_grp == id)
+    x_i <- dat$x[idx]
+
+    Z_i <- mod$z_fun(x_i)
+    if (is.vector(Z_i)) {
+      Z_i <- matrix(Z_i, ncol = 1)
+    }
+    Z_i <- as.matrix(Z_i)
+
+    if (ncol(Z_i) != ncol(U)) {
+      stop("mod$z_fun returned ", ncol(Z_i),
+           " columns for subject ", id,
+           ", but model expects ", ncol(U), ".")
+    }
+
+    ## posterior covariance under R_i = sigma^2 I
+    V_i <- solve(solve(D) + crossprod(Z_i) / sigma2)
+    V_post_sum <- V_post_sum + V_i
+  }
+
+  V_bar <- V_post_sum / n_subj
+
+  function(x) {
+    ## fitted smooth/population mean
+    f0 <- as.numeric(stats::predict(mod$gam, newdata = data.frame(x = x)))
+
+    ## random-effects design at x
+    Z <- mod$z_fun(x)
+    if (is.vector(Z)) {
+      Z <- matrix(Z, ncol = 1)
+    }
+    Z <- as.matrix(Z)
+
+    if (nrow(Z) != length(x)) {
+      stop("mod$z_fun(x) must return one row per element of x.")
+    }
+    if (ncol(Z) != ncol(U)) {
+      stop("mod$z_fun(x) returned ", ncol(Z),
+           " columns, but model expects ", ncol(U), ".")
+    }
+
+    colnames(Z) <- mod$z_names
+
+    ## fitted subject-specific trajectories:
+    ## MU[i, j] = f0(x_j) + z(x_j)^T u_i_hat
+    MU <- sweep(U %*% t(Z), 2, f0, FUN = "+")
+
+    ## empirical mean over subjects
+    m <- colMeans(MU)
+
+    ## empirical covariance of fitted trajectories
+    MU_cent <- sweep(MU, 2, m, FUN = "-")
+    C_emp <- t(MU_cent) %*% MU_cent / n_subj
+
+    ## shrinkage correction
+    C_corr <- C_emp + Z %*% V_bar %*% t(Z)
+
+    list(
+      x_poss = x,
+      m = m,
+      C = C_corr
+    )
+  }
+}
 
 #' @export
 get_GP_gamm <- function(mod, x) {
     list(Direct = get_GP_direct_gamm(mod)(x),
-         Empirical = get_GP_emp_gamm(mod)(x))
+         Empirical = get_GP_emp_gamm(mod)(x),
+         EmpiricalCorrected = get_GP_emp_corrected_gamm(mod)(x))
 }
 

@@ -347,7 +347,9 @@ test_that("GAMM extracts correct mean with Direct method", {
     x_grid <- seq(min(data$x), max(data$x), length.out = 100)
     GP <- get_GP_gamm(mod, x_grid)
     GP0 <- data_full$GP0
-    
+
+    expect_equal(GP$Empirical$m, GP$EmpiricalCorrected$m)
+
     plot(GP$Direct$x_poss, GP$Empirical$m, type = "l", ylim = c(-1, 6))
     lines(GP$Direct$x_poss, GP$Direct$m, col = 2)
     lines(GP0$x_poss, GP0$m, lty = 2)
@@ -365,5 +367,10 @@ test_that("GAMM extracts correct mean with Direct method", {
 
     lines(x_grid, m_adj, col = 3)
     #' this matches the Empirical approach exactly, so no need for new code
+
+    find_d_C_bar_GP(GP0, GP$Empirical)
+    find_d_C_bar_GP(GP0, GP$EmpiricalCorrected)
+    find_d_C_bar_GP(GP0, GP$Direct)
+    #' worth including corrected version in simulations
 
 }

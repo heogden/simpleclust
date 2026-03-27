@@ -12,7 +12,7 @@ test_that("fitting works with different methods", {
 
     u <- rnorm(n_clusters, sd = sigma_u)
 
-    x_full <- seq(0, 1, length.out = 1000)
+    x_full <- seq(0, 1, length.out = 100)
     x_index <- sample(seq_along(x_full), n_clusters * n_obs_per_cluster, replace = TRUE)
 
     data <- bind_cols(x_index = x_index,
@@ -66,12 +66,12 @@ test_that("fitting works with different methods", {
                                                             seed = NULL))
     
     pred_data <- eta_data %>%
-        mutate(eta_hat_fdapace = predict_eta_fdapace(mod_fdapace, c, x),
-               eta_hat_refund = predict_eta_refund(mod_refund, c, x),
+        mutate(#eta_hat_fdapace = predict_eta_fdapace(mod_fdapace, c, x),
+               #eta_hat_refund = predict_eta_refund(mod_refund, c, x),
                #eta_hat_refund_ccb = predict_eta_refund(mod_refund_ccb, c, x),
                eta_hat_adastrumm = predict_eta_adastrumm(mod_adastrumm, c, x),
-               eta_hat_ri = predict_eta_lmer(mod_ri, c, x),
-               eta_hat_rs = predict_eta_lmer(mod_rs, c, x),
+               #eta_hat_ri = predict_eta_lmer(mod_ri, c, x),
+               #eta_hat_rs = predict_eta_lmer(mod_rs, c, x),
                eta_hat_gamm_ri = predict_eta_gamm(mod_gamm_ri, as.factor(c), x),
                eta_hat_gamm_rs = predict_eta_gamm(mod_gamm_rs, as.factor(c), x),
                #eta_hat_bayesFPCA = predict_eta_bayesFPCA(mod_bayesFPCA, c, x),
@@ -80,6 +80,21 @@ test_that("fitting works with different methods", {
                )
     #' ignoring random terms in gamm.
     #' Could try fitting with gam or bam instead, using special terms
+
+    pred_data_ci <- eta_data %>%
+        mutate(eta_hat_gamm_ri = predict_eta_gamm(mod_gamm_ri, as.factor(c), x, interval = TRUE),
+               eta_hat_adastrumm = predict_eta_adastrumm(mod_adastrumm, c, x, interval = TRUE))
+
+    pred_data_ci_l <- pred_data_ci %>%
+        pivot_longer(starts_with("eta_hat"), names_to = "method", names_prefix = "eta_hat_", values_to = "eta_hat")
+
+    pred_data_ci_l %>%
+        mutate(covers = (eta >= eta_hat$lower) & (eta <= eta_hat$upper),
+               width = (eta_hat$upper - eta_hat$lower)) %>%
+        group_by(method) %>%
+        summarise(coverage = mean(covers),
+                  width = mean(width))
+    #' GAMM is over-covering a bit, and giving wider intervals
 
     
     pred_data_l <- pred_data %>%

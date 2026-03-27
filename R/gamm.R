@@ -120,10 +120,14 @@ predict_eta_gamm <- function(mod, c, x, interval = FALSE,
   if (is.null(mod$group_var)) {
     stop("mod does not contain group_var.")
   }
+  if (is.null(mod$data_used)) {
+    stop("mod does not contain data_used.")
+  }
 
   grp <- mod$group_var
   c <- as.character(c)
 
+  ## random-effects design at prediction points
   Z <- mod$z_fun(x)
   if (is.vector(Z)) {
     Z <- matrix(Z, ncol = 1)
@@ -139,18 +143,10 @@ predict_eta_gamm <- function(mod, c, x, interval = FALSE,
   }
   colnames(Z) <- mod$z_names
 
-  pred_gam <- stats::predict(
-    mod$gam,
-    newdata = data.frame(x = x),
-    se.fit = interval
-  )
-
-  if (interval) {
-    fixed_est <- as.numeric(pred_gam$fit)
-    fixed_se <- as.numeric(pred_gam$se.fit)
-  } else {
-    fixed_est <- as.numeric(pred_gam)
-  }
+  ## point prediction: fixed part + BLUP contribution
+  Xp <- predict(mod$gam, newdata = data.frame(x = x), type = "lpmatrix")
+  beta_hat <- stats::coef(mod$gam)
+  fixed_est <- as.numeric(Xp %*% beta_hat)
 
   re <- get_subject_ranef_gamm(mod)
 
@@ -167,19 +163,112 @@ predict_eta_gamm <- function(mod, c, x, interval = FALSE,
          paste(bad, collapse = ", "))
   }
 
-  U <- as.matrix(re[idx, mod$z_names, drop = FALSE])
-  re_contrib <- rowSums(U * Z)
+  U_hat <- as.matrix(re[idx, mod$z_names, drop = FALSE])
+  re_contrib <- rowSums(U_hat * Z)
   est <- fixed_est + re_contrib
 
   if (!interval) {
     return(est)
   }
 
-  alpha <- (1 - level) / 2
-  h <- stats::qnorm(1 - alpha)
+  ## --- conditional simulation for intervals ---
 
-  lower <- est - h * fixed_se
-  upper <- est + h * fixed_se
+  ## covariance of gam coefficients
+  V_beta <- tryCatch(
+    stats::vcov(mod$gam, unconditional = TRUE),
+    error = function(e) stats::vcov(mod$gam)
+  )
+
+  ## subject random-effects covariance on data scale
+  D <- get_re_cov_gamm(mod)
+  sigma2 <- mod$lme$sigma^2
+
+  ## need training data to compute posterior Var(u_c | y_c)
+  dat <- mod$data_used
+  dat_grp <- as.character(dat[[grp]])
+
+  ## unique requested subjects
+  c_unique <- unique(c)
+
+  ## posterior means and covariances for each requested subject
+  U_hat_by_grp <- setNames(vector("list", length(c_unique)), c_unique)
+  V_post_by_grp <- setNames(vector("list", length(c_unique)), c_unique)
+
+  re_match_unique <- match(c_unique, re[[grp]])
+  if (any(is.na(re_match_unique))) {
+    bad <- unique(c_unique[is.na(re_match_unique)])
+    stop("The following grouping levels were not present in the fitted model: ",
+         paste(bad, collapse = ", "))
+  }
+
+  for (j in seq_along(c_unique)) {
+    id <- c_unique[j]
+
+    U_hat_by_grp[[id]] <- as.numeric(
+      re[re_match_unique[j], mod$z_names, drop = TRUE]
+    )
+
+    idx_dat <- which(dat_grp == id)
+    if (length(idx_dat) == 0) {
+      stop("No training data found for grouping level ", id, ".")
+    }
+
+    Z_i <- mod$z_fun(dat$x[idx_dat])
+    if (is.vector(Z_i)) {
+      Z_i <- matrix(Z_i, ncol = 1)
+    }
+    Z_i <- as.matrix(Z_i)
+
+    if (ncol(Z_i) != ncol(D)) {
+      stop("mod$z_fun returned ", ncol(Z_i),
+           " columns for subject ", id,
+           ", but model expects ", ncol(D), ".")
+    }
+
+    ## posterior covariance under Gaussian LMM:
+    ## Var(u_i | y_i) = (D^{-1} + Z_i^T Z_i / sigma^2)^{-1}
+    V_post_by_grp[[id]] <- solve(solve(D) + crossprod(Z_i) / sigma2)
+  }
+
+  ## simulate gam coefficients
+  beta_sim <- MASS::mvrnorm(
+    n = n_samples,
+    mu = beta_hat,
+    Sigma = V_beta
+  )
+
+  ## fixed-part simulations: n_pred x n_samples
+  fixed_sim <- Xp %*% t(beta_sim)
+
+  ## simulate random effects for requested subjects
+  U_sim_by_grp <- setNames(vector("list", length(c_unique)), c_unique)
+  for (id in c_unique) {
+    U_sim_by_grp[[id]] <- MASS::mvrnorm(
+      n = n_samples,
+      mu = U_hat_by_grp[[id]],
+      Sigma = V_post_by_grp[[id]]
+    )
+    if (is.vector(U_sim_by_grp[[id]])) {
+      U_sim_by_grp[[id]] <- matrix(U_sim_by_grp[[id]], ncol = length(mod$z_names))
+    }
+  }
+
+  ## combine fixed and random parts
+  eta_sim <- matrix(NA_real_, nrow = length(x), ncol = n_samples)
+
+  for (i in seq_along(x)) {
+    id <- c[i]
+    z_i <- Z[i, ]
+    u_draws <- U_sim_by_grp[[id]]
+    re_draws <- as.numeric(u_draws %*% z_i)
+    eta_sim[i, ] <- fixed_sim[i, ] + re_draws
+  }
+
+  alpha <- (1 - level) / 2
+  probs <- c(alpha, 1 - alpha)
+
+  lower <- apply(eta_sim, 1, stats::quantile, probs = probs[1], na.rm = TRUE)
+  upper <- apply(eta_sim, 1, stats::quantile, probs = probs[2], na.rm = TRUE)
 
   data.frame(
     estimate = est,

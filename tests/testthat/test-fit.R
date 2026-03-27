@@ -353,4 +353,17 @@ test_that("GAMM extracts correct mean with Direct method", {
     lines(GP0$x_poss, GP0$m, lty = 2)
 
     expect_lte(mean(abs(GP$Direct$m - GP$Empirical$m)), 0.5)
+
+    #' Problem: the GAM part is essentially intercept only
+    mgcv::predict.gam(mod$gam, newdata = list(x = x_grid))
+    re <- get_subject_ranef_gamm(mod)
+    colMeans(re[,1:2])
+    #' So u2 has a high mean.
+
+    #' we could adjust it?
+    m_adj <- mgcv::predict.gam(mod$gam, newdata = list(x = x_grid)) + mean(re[,1]) * z_fun(x_grid)[,1] + mean(re[,2]) * z_fun(x_grid)[,2]
+
+    lines(x_grid, m_adj, col = 3)
+    #' this matches the Empirical approach exactly, so no need for new code
+
 }

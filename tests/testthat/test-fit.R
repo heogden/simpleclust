@@ -254,8 +254,8 @@ test_that("can add CI to predictions in some cases", {
 })
 
 #' not best way to do this!
-#' to get sitar simualtion code
-source("../../../simpleclustsim/R/simulate.R")
+#' to get sitar and strend simualtion code
+source("../simpleclustsim/R/simulate.R")
 
 test_that("can reduce fitting time for slow case for mgcv with bam", {
 
@@ -333,3 +333,24 @@ test_that("can find RS with two obs per cluster", {
     data <- data_full$data
     mod <- fit_mod_lmer(data, TRUE)
 })
+
+devtools::load_all("../simpleclustsim/")
+
+test_that("GAMM extracts correct mean with Direct method", {
+    data_full <- simulate("strend", list(n_clusters = 50, n_obs_per_cluster = 3), 1)
+        
+    data <- data_full$data
+    z_fun <- data_full$z_fun
+
+    mod <- fit_mod_gamm(data, nbasis = 10, z_fun = z_fun, re_structure = "correlated")
+
+    x_grid <- seq(min(data$x), max(data$x), length.out = 100)
+    GP <- get_GP_gamm(mod, x_grid)
+    GP0 <- data_full$GP0
+    
+    plot(GP$Direct$x_poss, GP$Empirical$m, type = "l", ylim = c(-1, 6))
+    lines(GP$Direct$x_poss, GP$Direct$m, col = 2)
+    lines(GP0$x_poss, GP0$m, lty = 2)
+
+    expect_lte(mean(abs(GP$Direct$m - GP$Empirical$m)), 0.5)
+}

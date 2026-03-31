@@ -36,8 +36,7 @@ test_that("fitting works with different methods", {
 
     system.time(mod_adastrumm <- fit_mod_adastrumm(data))
     GP_adastrumm <- get_GP_adastrumm(mod_adastrumm, x_grid)
-
-
+    
     system.time(mod_ri <- fit_mod_lmer(data, random_slope = FALSE))
     system.time(mod_rs <- fit_mod_lmer(data, random_slope = TRUE))
 
@@ -388,4 +387,8 @@ test_that("GAMM extracts correct mean with Direct method", {
     find_d_C_bar_GP(GP0, GP$Direct)
     #' worth including corrected version in simulations
 
+    system.time(mod_adastrumm <- fit_mod_adastrumm(data))
+    GP_adastrumm <- get_GP_adastrumm(mod_adastrumm, x_grid)
+    C <- GP_adastrumm$EmpiricalCorrected$C
+    expect_lte(max(abs(C - t(C))), 1e-5)
 }

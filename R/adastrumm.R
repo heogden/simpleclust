@@ -44,8 +44,31 @@ get_GP_emp_adastrumm <- function(mod) {
 }
 
 #' @export
+get_GP_emp_correction_adastrumm <- function(mod) {
+    u_hat <- mod$u_hat
+    u_hat_outer <- matrix(apply(u_hat, 1, tcrossprod), nrow = mod$k)
+    V_hat <- matrix(rowMeans(u_hat_outer),
+                    nrow = mod$k, ncol = mod$k)
+    D_hat <- diag(1, nrow = mod$k, ncol = mod$k) - V_hat
+    norm <- mod$norm
+    correction <- function(x) {
+        x_star <- (x - norm$m_x) / norm$s_x 
+        F <- norm$s_y *  mod$f(x_star)
+        F %*% D_hat %*% t(F)
+    }
+    correction
+}
+
+#' @export
 get_GP_adastrumm <- function(mod, x) {
+    GP_emp <- get_GP_emp_adastrumm(mod)(x)
+    
+    correction <- get_GP_emp_correction_adastrumm(mod)(x)
+    GP_emp_corrected <- GP_emp
+    GP_emp_corrected$C <- GP_emp$C + correction
+    
     list(FPC = get_GP_fpc_adastrumm(mod)(x),
-         Empirical = get_GP_emp_adastrumm(mod)(x))
+         Empirical = GP_emp,
+         EmpiricalCorrected = GP_emp_corrected)
 }
 

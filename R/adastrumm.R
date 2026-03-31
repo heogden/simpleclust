@@ -45,18 +45,15 @@ get_GP_emp_adastrumm <- function(mod) {
 
 #' @export
 get_GP_emp_correction_adastrumm <- function(mod) {
-    u_hat <- mod$u_hat
-    u_hat_outer <- matrix(apply(u_hat, 1, tcrossprod), nrow = mod$k^2)
-    V_hat <- matrix(rowMeans(u_hat_outer),
-                    nrow = mod$k, ncol = mod$k)
-    D_hat <- diag(1, nrow = mod$k, ncol = mod$k) - V_hat
+    v_u_hat <- mod$var_u_hat
     norm <- mod$norm
+    V_bar <- Reduce("+", mod$var_u_hat) / length(mod$var_u_hat)
     correction <- function(x) {
         x_star <- (x - norm$m_x) / norm$s_x 
         F <- norm$s_y *  mod$f(x_star)
-        F %*% D_hat %*% t(F)
+        F %*% V_bar %*% t(F)
     }
-    correction
+    correction  
 }
 
 #' @export

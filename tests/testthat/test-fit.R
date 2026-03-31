@@ -391,4 +391,9 @@ test_that("GAMM extracts correct mean with Direct method", {
     GP_adastrumm <- get_GP_adastrumm(mod_adastrumm, x_grid)
     C <- GP_adastrumm$EmpiricalCorrected$C
     expect_lte(max(abs(C - t(C))), 1e-5)
+
+    find_d_C_bar_GP(GP0, GP_adastrumm$FPC)
+    find_d_C_bar_GP(GP0, GP_adastrumm$Empirical)
+    find_d_C_bar_GP(GP0, GP_adastrumm$EmpiricalCorrected)
+    #' worth including corrected version in simulations
 }

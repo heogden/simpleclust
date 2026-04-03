@@ -396,4 +396,122 @@ test_that("GAMM extracts correct mean with Direct method", {
     find_d_C_bar_GP(GP0, GP_adastrumm$Empirical)
     find_d_C_bar_GP(GP0, GP_adastrumm$EmpiricalCorrected)
     #' worth including corrected version in simulations
-}
+})
+
+test_that("Check the impact of K on Oracle-MM", {
+    data_full <- simulate("sitar", list(n_clusters = 50, n_obs_per_cluster = 3, dropout = FALSE), 1)
+
+    data <- data_full$data
+    z_fun <- data_full$z_fun
+
+    #' will truncate to 3 because there are only 3 obs per cluster
+    expect_warning(mod_4_Corr <- fit_mod_gamm(data, nbasis = 10, z_fun = z_fun,
+                                              re_structure = "correlated"),
+                   "Truncating the number of random effects to 3")
+     expect_warning(mod_4_Ind <- fit_mod_gamm(data, nbasis = 10, z_fun = z_fun,
+                                              re_structure = "independent"),
+                   "Truncating the number of random effects to 3")
+
+    #' repeat with larger n_i
+    data_full <- simulate("sitar", list(n_clusters = 50, n_obs_per_cluster = 10, dropout = FALSE), 1)
+
+    data <- data_full$data
+    z_fun <- data_full$z_fun
+
+    mod_4_Corr <- fit_mod_gamm(data, nbasis = 10, z_fun = z_fun,
+                               re_structure = "correlated")
+    mod_4_Ind <- fit_mod_gamm(data, nbasis = 10, z_fun = z_fun,
+                              re_structure = "independent")
+
+    #' The correlated version gives a warning
+    #' how similar or different are these two?
+    x_grid <- seq(min(data$x), max(data$x), length.out = 100)
+    GP_4_Corr <- get_GP_gamm(mod_4_Corr, x_grid)
+    GP_4_Ind <- get_GP_gamm(mod_4_Ind, x_grid)
+    GP0_emp <- data_full$GP0_emp
+    GP0 <- data_full$GP0
+
+    find_d_C_bar_GP(GP0_emp, GP_4_Corr$EmpiricalCorrected)
+    find_d_C_bar_GP(GP0_emp, GP_4_Ind$EmpiricalCorrected)
+    #' (Direct does badly for GP_4_Ind)
+    #' So quite similar
+
+    mod_AdaStruMM <- fit_mod_adastrumm(data)
+    mod_AdaStruMM$k
+    #' estimates K as 4
+
+    GP_AdaStruMM <- get_GP_adastrumm(mod_AdaStruMM, x_grid)
+
+    find_d_C_bar_GP(GP0, GP_AdaStruMM$EmpiricalCorrected)
+    #' matches Oracle-MM reasonably well
+
+    #' What happens if we reduce tolerance for K in AdaStruMM?
+    mod_AdaStruMM_smalltol <- fit_mod_adastrumm(data, k_tol = 1e-4)
+    mod_AdaStruMM_smalltol$k
+    #' estimates K as 5
+
+    GP_AdaStruMM_smalltol <- get_GP_adastrumm(mod_AdaStruMM_smalltol, x_grid)
+    find_d_C_bar_GP(GP0, GP_AdaStruMM_smalltol$EmpiricalCorrected)
+    #' reduces the error
+
+    mod_AdaStruMM_tinytol <- fit_mod_adastrumm(data, k_tol = 1e-6)
+    mod_AdaStruMM_tinytol$k
+    #' still estimates K as 5.
+    #' Can we use much smaller default k_tol without bad consequences?
+
+    mod_AdaStruMM_tinytol_20 <- fit_mod_adastrumm(data, nbasis = 20, k_tol = 1e-6)
+    mod_AdaStruMM_tinytol_20$k
+    #' estimates K as 6
+    GP_AdaStruMM_tinytol_20 <- get_GP_adastrumm(mod_AdaStruMM_tinytol_20, x_grid)
+    find_d_C_bar_GP(GP0, GP_AdaStruMM_tinytol_20$EmpiricalCorrected)
+    #' Similar to nbasis = 10 version
+
+
+    #' repeat with larger d as well
+    data_full <- simulate("sitar", list(n_clusters = 300, n_obs_per_cluster = 10, dropout = FALSE), 1)
+
+    data <- data_full$data
+    z_fun <- data_full$z_fun
+
+    mod_4_Corr <- fit_mod_gamm(data, nbasis = 10, z_fun = z_fun,
+                               re_structure = "correlated")
+    mod_4_Ind <- fit_mod_gamm(data, nbasis = 10, z_fun = z_fun,
+                              re_structure = "independent")
+
+    #' The correlated version gives a warning
+    #' how similar or different are these two?
+    x_grid <- seq(min(data$x), max(data$x), length.out = 100)
+    GP_4_Corr <- get_GP_gamm(mod_4_Corr, x_grid)
+    GP_4_Ind <- get_GP_gamm(mod_4_Ind, x_grid)
+    GP0 <- data_full$GP0_emp
+
+    find_d_C_bar_GP(GP0, GP_4_Corr$EmpiricalCorrected)
+    find_d_C_bar_GP(GP0, GP_4_Ind$EmpiricalCorrected)
+    #' So quite similar
+
+    mod_AdaStruMM <- fit_mod_adastrumm(data)
+    mod_AdaStruMM$k
+    #' estimates K as 4
+
+    GP_AdaStruMM <- get_GP_adastrumm(mod_AdaStruMM, x_grid)
+
+    find_d_C_bar_GP(GP0, GP_AdaStruMM$EmpiricalCorrected)
+    #' matches Oracle-MM well
+
+    #' What happens if we reduce tolerance for K in AdaStruMM?
+    mod_AdaStruMM_smalltol <- fit_mod_adastrumm(data, k_tol = 1e-4)
+    mod_AdaStruMM_smalltol$k
+    #' estimates K as 5
+
+    GP_AdaStruMM_smalltol <- get_GP_adastrumm(mod_AdaStruMM_smalltol, x_grid)
+    find_d_C_bar_GP(GP0, GP_AdaStruMM_smalltol$EmpiricalCorrected)
+    #' reduces the error by quite a lot (~ half the regular tol in terms of root error)
+
+    mod_AdaStruMM_tinytol <- fit_mod_adastrumm(data, k_tol = 1e-6)
+    mod_AdaStruMM_tinytol$k
+    #' estimates K as 6
+    
+    GP_AdaStruMM_tinytol <- get_GP_adastrumm(mod_AdaStruMM_tinytol, x_grid)
+    find_d_C_bar_GP(GP0, GP_AdaStruMM_tinytol$EmpiricalCorrected)
+    #' reduces the error slightly from K = 5 case.
+})

@@ -15,11 +15,25 @@ fit_mod_gamm <- function(data, nbasis = 10, z_fun,
   dat <- data
   dat$c <- as.factor(dat$c)
 
+ 
+  n_obs_per_cluster_min <- min(table(data$c))
+  
   Z <- z_fun(dat$x)
   if (is.vector(Z)) {
     Z <- matrix(Z, ncol = 1)
   }
   Z <- as.matrix(Z)
+
+  truncated <- FALSE
+  if(ncol(Z) > n_obs_per_cluster_min) {
+      Z <- Z[, 1:n_obs_per_cluster_min, drop = FALSE]
+      z_fun_trunc <- function(x) {
+        z_fun(x)[ , 1:n_obs_per_cluster_min, drop = FALSE]
+      }
+      truncated <- TRUE
+      warning("Truncating the number of random effects to ", n_obs_per_cluster_min)
+  }
+  
 
   if (nrow(Z) != nrow(dat)) {
     stop("z_fun(data$x) must return one row per row of data.")
@@ -60,7 +74,10 @@ fit_mod_gamm <- function(data, nbasis = 10, z_fun,
     ...
   )
 
-  fit$z_fun <- z_fun
+  if(truncated)
+      fit$z_fun <- z_fun_trunc
+  else
+      fit$z_fun <- z_fun
   fit$z_names <- z_names
   fit$nbasis <- nbasis
   fit$re_structure <- re_structure

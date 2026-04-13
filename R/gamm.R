@@ -2,6 +2,7 @@
 fit_mod_gamm <- function(data, nbasis = 10, z_fun,
                          re_structure = c("correlated", "independent"),
                          method = "REML",
+                         n_re_max = 10,
                          ...) {
   re_structure <- match.arg(re_structure)
 
@@ -17,6 +18,7 @@ fit_mod_gamm <- function(data, nbasis = 10, z_fun,
 
  
   n_obs_per_cluster_min <- min(table(data$c))
+  n_re_max_new <- min(n_obs_per_cluster_min, n_re_max)
   
   Z <- z_fun(dat$x)
   if (is.vector(Z)) {
@@ -25,13 +27,13 @@ fit_mod_gamm <- function(data, nbasis = 10, z_fun,
   Z <- as.matrix(Z)
 
   truncated <- FALSE
-  if(ncol(Z) > n_obs_per_cluster_min) {
-      Z <- Z[, 1:n_obs_per_cluster_min, drop = FALSE]
+  if(ncol(Z) > n_re_max_new) {
+      Z <- Z[, 1:n_re_max_new, drop = FALSE]
       z_fun_trunc <- function(x) {
-        z_fun(x)[ , 1:n_obs_per_cluster_min, drop = FALSE]
+        z_fun(x)[ , 1:n_re_max_new, drop = FALSE]
       }
       truncated <- TRUE
-      warning("Truncating the number of random effects to ", n_obs_per_cluster_min)
+      warning("Truncating the number of random effects to ", n_re_max_new)
   }
   
 
@@ -66,12 +68,30 @@ fit_mod_gamm <- function(data, nbasis = 10, z_fun,
     paste0("y ~ s(x, k = ", nbasis, ")")
   )
 
-  fit <- mgcv::gamm(
-    formula = fixed_form,
-    random = list(c = rand_obj),
-    data = dat,
-    method = method,
-    ...
+  fit <- tryCatch(
+      mgcv::gamm(formula = fixed_form,
+                random = list(c = rand_obj),
+                data = dat,
+                method = method,
+                ...),
+      error = function(e) {
+          message("gamm failed with n_re_max = ", n_re_max,
+                  ". Error: ", e$message)
+
+          if (n_re_max <= 1) {
+              stop("gamm failed even at n_re_max = 1")
+          }
+
+          # retry with smaller random effects dimension
+          return(fit_mod_gamm(data = data,
+                              nbasis = nbasis,
+                              z_fun = z_fun,
+                              re_structure = re_structure,
+                              method = method,
+                              n_re_max = n_re_max - 1,
+                              ...
+                              ))
+      }
   )
 
   if(truncated)

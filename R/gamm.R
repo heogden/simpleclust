@@ -4,6 +4,18 @@ fit_mod_gamm <- function(data, nbasis = 10, z_fun,
                          method = "REML",
                          n_re_max = 10,
                          ...) {
+
+  add_meta <- function(fit, z_fun_used, z_names, nbasis, re_structure, dat, truncated) {
+    fit$z_fun <- z_fun_used
+    fit$z_names <- z_names
+    fit$nbasis <- nbasis
+    fit$re_structure <- re_structure
+    fit$group_var <- "c"
+    fit$data_used <- dat
+    fit$truncated <- truncated
+    fit
+  }
+
   re_structure <- match.arg(re_structure)
 
   req <- c("c", "x", "y")
@@ -16,39 +28,26 @@ fit_mod_gamm <- function(data, nbasis = 10, z_fun,
   dat <- data
   dat$c <- as.factor(dat$c)
 
- 
   n_obs_per_cluster_min <- min(table(data$c))
   n_re_max_new <- min(n_obs_per_cluster_min, n_re_max)
-  
+
   Z <- z_fun(dat$x)
-  if (is.vector(Z)) {
-    Z <- matrix(Z, ncol = 1)
-  }
+  if (is.vector(Z)) Z <- matrix(Z, ncol = 1)
   Z <- as.matrix(Z)
 
   truncated <- FALSE
-  if(ncol(Z) > n_re_max_new) {
-      Z <- Z[, 1:n_re_max_new, drop = FALSE]
-      z_fun_trunc <- function(x) {
-        z_fun(x)[ , 1:n_re_max_new, drop = FALSE]
-      }
-      truncated <- TRUE
-      warning("Truncating the number of random effects to ", n_re_max_new)
+  z_fun_used <- z_fun
+  if (ncol(Z) > n_re_max_new) {
+    Z <- Z[, 1:n_re_max_new, drop = FALSE]
+    z_fun_used <- function(x) z_fun(x)[, 1:n_re_max_new, drop = FALSE]
+    truncated <- TRUE
+    warning("Truncating the number of random effects to ", n_re_max_new)
   }
-  
 
-  if (nrow(Z) != nrow(dat)) {
-    stop("z_fun(data$x) must return one row per row of data.")
-  }
-  if (ncol(Z) < 1) {
-    stop("z_fun(data$x) must return at least one column.")
-  }
-  if (!is.numeric(Z)) {
-    stop("z_fun(data$x) must return a numeric vector or matrix.")
-  }
-  if (any(!is.finite(Z))) {
-    stop("z_fun(data$x) returned non-finite values.")
-  }
+  if (nrow(Z) != nrow(dat)) stop("z_fun(data$x) must return one row per row of data.")
+  if (ncol(Z) < 1) stop("z_fun(data$x) must return at least one column.")
+  if (!is.numeric(Z)) stop("z_fun(data$x) must return a numeric vector or matrix.")
+  if (any(!is.finite(Z))) stop("z_fun(data$x) returned non-finite values.")
 
   z_names <- paste0("z", seq_len(ncol(Z)))
   colnames(Z) <- z_names
@@ -69,44 +68,38 @@ fit_mod_gamm <- function(data, nbasis = 10, z_fun,
   )
 
   fit <- tryCatch(
-      mgcv::gamm(formula = fixed_form,
-                random = list(c = rand_obj),
-                data = dat,
-                method = method,
-                ...),
-      error = function(e) {
-          message("gamm failed with n_re_max = ", n_re_max,
-                  ". Error: ", e$message)
+    {
+      fit0 <- mgcv::gamm(
+        formula = fixed_form,
+        random = list(c = rand_obj),
+        data = dat,
+        method = method,
+        ...
+      )
+      add_meta(fit0, z_fun_used, z_names, nbasis, re_structure, dat, truncated)
+    },
+    error = function(e) {
+      message("gamm failed with n_re = ", n_re_max_new,
+              ". Error: ", e$message)
 
-          if (n_re_max <= 1) {
-              stop("gamm failed even at n_re_max = 1")
-          }
-
-          # retry with smaller random effects dimension
-          return(fit_mod_gamm(data = data,
-                              nbasis = nbasis,
-                              z_fun = z_fun,
-                              re_structure = re_structure,
-                              method = method,
-                              n_re_max = n_re_max - 1,
-                              ...
-                              ))
+      if (n_re_max_new <= 1) {
+        stop("gamm failed even at n_re = 1")
       }
-  )
 
-  if(truncated)
-      fit$z_fun <- z_fun_trunc
-  else
-      fit$z_fun <- z_fun
-  fit$z_names <- z_names
-  fit$nbasis <- nbasis
-  fit$re_structure <- re_structure
-  fit$group_var <- "c"
-  fit$data_used <- dat
+      fit_mod_gamm(
+        data = data,
+        nbasis = nbasis,
+        z_fun = z_fun,
+        re_structure = re_structure,
+        method = method,
+        n_re_max = n_re_max_new - 1,
+        ...
+      )
+    }
+  )
 
   fit
 }
-
 
 get_subject_ranef_gamm <- function(mod) {
   if (is.null(mod$lme)) {

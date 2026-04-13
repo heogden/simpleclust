@@ -398,8 +398,8 @@ test_that("GAMM extracts correct mean with Direct method", {
     #' worth including corrected version in simulations
 })
 
-test_that("Check the impact of K on Oracle-MM", {
-    data_full <- simulate("sitar", list(n_clusters = 500, n_obs_per_cluster = 3, dropout = FALSE), 1)
+test_that("Check truncating K works with Oracle-MM", {
+    data_full <- simulate("sitar", list(n_clusters = 50, n_obs_per_cluster = 3, dropout = FALSE), 1)
 
     data <- data_full$data
     z_fun <- data_full$z_fun
@@ -415,4 +415,21 @@ test_that("Check the impact of K on Oracle-MM", {
 
     mod_AdaStruMM <- fit_mod_adastrumm(data)
     mod_AdaStruMM$k
+
+    data_full <- simulate("sitar", list(n_clusters = 50, n_obs_per_cluster = 10, dropout = FALSE), 1)
+
+    data <- data_full$data
+    z_fun <- data_full$z_fun
+
+    mod <- fit_mod_gamm(data, nbasis = 10, z_fun = z_fun,
+                        re_structure = "correlated",
+                        control = nlme::lmeControl(maxIter = 1000,
+                                                   msMaxIter = 1000,
+                                                   niterEM = 200))
+
+    pred_data <- data_full$pred_data %>%
+            mutate(mu_c_hat = predict_eta_gamm(mod, c, x, interval = FALSE))
+
 })
+
+

@@ -76,7 +76,11 @@ fit_mod_gamm <- function(data, nbasis = 10, z_fun,
         method = method,
         ...
       )
-      add_meta(fit0, z_fun_used, z_names, nbasis, re_structure, dat, truncated)
+      fit_return <- add_meta(fit0, z_fun_used, z_names, nbasis, re_structure,
+                             dat, truncated)
+      # check that prediction will work
+      predict_eta_gamm(fit_return, dat$c[1], dat$x[1], interval = TRUE, n_samples = 1)
+      fit_return
     },
     error = function(e) {
       message("gamm failed with n_re = ", n_re_max_new,

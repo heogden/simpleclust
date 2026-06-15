@@ -11,6 +11,7 @@ Roxygen: list(markdown = TRUE)
 Imports:
     adastrumm,
     akima,
+    bayesFPCA,
     face,
     fdapace,
     gammit, 

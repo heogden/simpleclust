@@ -120,21 +120,21 @@ fit_mod_bayesFPCA <- function(data,
     else if (methodChooseL == "fixed") {
         L <- optns$L
 
-        if (is.null(L)) {
-            stop("optns$L must be supplied when methodChooseL = 'fixed'")
+        if (is.null(L) || is.na(L)) {
+            stop("optns$L must be supplied and non-NA when methodChooseL = 'fixed'")
         }
 
         ## bayesFPCA does not work with L = 1, so fit at least 2.
         Lfit <- max(L, 2)
 
         mod <- bayesFPCA::run_vmp_fpca(
-            time_obs,
-            Y,
-            L = Lfit,
-            K = optns$K,
-            verbose = FALSE,
-            seed = optns$seed
-        )
+                              time_obs,
+                              Y,
+                              L = Lfit,
+                              K = optns$K,
+                              verbose = FALSE,
+                              seed = optns$seed
+                          )
     }
 
     else if (methodChooseL == "model_choice") {

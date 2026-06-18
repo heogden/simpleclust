@@ -21,27 +21,42 @@ find_ydata_refund <- function(data) {
 #' @export
 fit_mod_refund <- function(data, method = "fpca.sc", k = NA, pve = .99, nbasis = 10,
                            var = TRUE, n.boot = 100) {
-    if(is.na(k))
-        k <- NULL
-    
     ydata <- find_ydata_refund(data)
-    if(method == "ccb.fpc") {
-        Y <- find_Y_refund(ydata)
+
+    has_fixed_k <- !is.null(k) && length(k) == 1 && !is.na(k)
+
+    if (method == "fpca.sc") {
+        return(
+            refund::fpca.sc(
+                ydata = ydata,
+                nbasis = nbasis,
+                pve = pve,
+                npc = if (has_fixed_k) k else NULL,
+                var = var
+            )
+        )
     }
-    
-    result <- switch(method,
-                     fpca.sc = refund::fpca.sc(ydata = ydata, nbasis = nbasis, pve = pve, npc = k,
-                                               var = TRUE),
-                     ccb.fpc = refund::ccb.fpc(Y = Y, nbasis = nbasis, pve = pve, n.boot = n.boot),
-                     stop("method", method, "not found"))
 
-    if(method == "ccb.fpc")
-        result$argvals <-
-            sort(unique(ydata$.index))
+    if (method == "ccb.fpc") {
+        if (has_fixed_k) {
+            stop("Goldsmith-Oracle is not available: refund::ccb.fpc() does not support fixed npc/K")
+        }
 
-    
-    result
+        Y <- find_Y_refund(ydata)
 
+        result <- refund::ccb.fpc(
+            Y = Y,
+            nbasis = nbasis,
+            pve = pve,
+            n.boot = n.boot
+        )
+
+        result$argvals <- sort(unique(ydata$.index))
+
+        return(result)
+    }
+
+    stop("method ", method, " not found")
 }
 
 predict_eta_refund_one_c <- function(mod, c, x, interval, level) {

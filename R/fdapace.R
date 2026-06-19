@@ -1,15 +1,60 @@
+## fdapace can return phi, lambda and xiEst truncated to selectK components
+## while xiVar retains a larger internal dimension. This causes
+## fitted(..., ciOptns = ...) to fail with non-conformable matrix errors.
+## Truncate xiVar to selectK so all fitted-object components are consistent.
+trim_fdapace_xiVar <- function(mod) {
+    K <- mod$selectK
+
+    if (is.null(K) || length(K) != 1 || is.na(K)) {
+        return(mod)
+    }
+
+    K <- as.integer(K)
+
+    if (!is.null(mod$xiVar)) {
+        mod$xiVar <- lapply(
+            mod$xiVar,
+            function(V) {
+                if (is.null(dim(V))) {
+                    return(V)
+                }
+
+                if (nrow(V) > K || ncol(V) > K) {
+                    return(V[seq_len(K), seq_len(K), drop = FALSE])
+                }
+
+                V
+            }
+        )
+    }
+
+    mod
+}
+
+
 #' @export
-fit_mod_fdapace <- function(data, k = NA, optns = list(methodBwMu = "GCV",
-                                                       methodBwCov = "GCV",
-                                                       methodSelectK = "BIC",
-                                                       dataType = "Sparse")) {
-    fdapace_data <- fdapace::MakeFPCAInputs(IDs = data$c, tVec = data$x, yVec = data$y,
-                                            sort = TRUE, deduplicate = TRUE)
-    if(!is.na(k))
-        optns$methodSelectK <- k
-    
-    fdapace::FPCA(Ly = fdapace_data$Ly, Lt = fdapace_data$Lt,
-                  optns = optns)
+fit_mod_fdapace <- function(data, k = NA,
+                            optns = list(methodBwMu = "GCV",
+                                          methodBwCov = "GCV",
+                                          methodSelectK = "BIC",
+                                          dataType = "Sparse")) {
+    fdapace_data <- fdapace::MakeFPCAInputs(
+        IDs = data$c,
+        tVec = data$x,
+        yVec = data$y,
+        sort = TRUE,
+        deduplicate = TRUE
+    )
+
+    mod <- fdapace::FPCA(
+        Ly = fdapace_data$Ly,
+        Lt = fdapace_data$Lt,
+        optns = optns
+    )
+
+    mod <- trim_fdapace_xiVar(mod)
+
+    mod
 }
 
 predict_interval_fdapace <- function(mod, c, x, eval_points, eta_eval_points) {
@@ -40,15 +85,22 @@ predict_eta_fdapace_one_c <- function(mod, c, x, interval) {
    
     estimate <- eta_fun(x)
     if(interval)
-        tryCatch(predict_interval_fdapace(mod, c, x, eval_points, eta_eval_points),
-                 error = function(cond) {
-                     warning("error in finding CI for fdapace")
-                     
-                     data.frame(estimate = estimate,
-                                lower = NA,
-                                upper = NA)
-                 })
-            
+        tryCatch(
+            predict_interval_fdapace(mod, c, x, eval_points, eta_eval_points),
+            error = function(cond) {
+                warning(
+                    "error in finding CI for fdapace: ",
+                    conditionMessage(cond)
+                )
+
+                data.frame(
+                    estimate = estimate,
+                    lower = NA_real_,
+                    upper = NA_real_
+                )
+            }
+        )
+    
     else
         return(estimate)
                                       

@@ -27,6 +27,9 @@ test_that("fitting works with different methods", {
         mutate(eta = (beta_0 + beta_1 * x + u[c]))
 
     system.time(mod_fdapace <- fit_mod_fdapace(data))
+    system.time(mod_fdapace_oracle <- fit_mod_fdapace(data, k = 1))    
+    expect_silent(fit_ci_oracle <- fitted(mod_fdapace_oracle, ciOptns = list(alpha = 0.05)))
+
 
     x_grid <- seq(0, 1, length.out = 100)
     GP_fdapace <- get_GP_fdapace(mod_fdapace, x_grid)
@@ -56,6 +59,8 @@ test_that("fitting works with different methods", {
 
 
     system.time(mod_face <- fit_mod_face(data))
+
+    system.time(mod_local_gam <- fit_mod_local_gam(data))
     
     #' can fit with L = 1 for bayesFPCA
     mod_bayesFPCA_1 <- fit_mod_bayesFPCA(data, optns = list(methodChooseL = "PVE",
@@ -63,7 +68,7 @@ test_that("fitting works with different methods", {
                                                             Lmax = 1,
                                                             K = NULL,
                                                             seed = NULL))
-    
+
     pred_data <- eta_data %>%
         mutate(#eta_hat_fdapace = predict_eta_fdapace(mod_fdapace, c, x),
                #eta_hat_refund = predict_eta_refund(mod_refund, c, x),

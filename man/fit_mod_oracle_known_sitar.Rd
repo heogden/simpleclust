@@ -7,15 +7,47 @@
 fit_mod_oracle_known_sitar(
   data,
   oracle_spec,
+  true_u = NULL,
+  use_true_u_start = FALSE,
   n_draws = 5000,
   seed = NULL,
-  proposal_scale = 1.5,
+  proposal_scale = c(0.75, 1, 1.5, 2),
+  mode_tol = 0.001,
   min_eigen = 1e-06,
   maxit = 500
 )
 }
+\arguments{
+\item{data}{Data frame containing columns \code{c}, \code{x} and \code{y}.}
+
+\item{oracle_spec}{True SITAR population model created by
+\code{\link[=make_oracle_sitar_spec]{make_oracle_sitar_spec()}}.}
+
+\item{true_u}{Optional data frame containing one row per cluster and columns
+\code{c}, \code{alpha}, \code{beta} and \code{gamma}.}
+
+\item{use_true_u_start}{If \code{TRUE}, use the realised random effects in
+\code{true_u} as an additional optimisation starting point for each cluster.}
+
+\item{n_draws}{Number of adaptive importance-sampling draws per cluster.}
+
+\item{seed}{Optional random seed.}
+
+\item{proposal_scale}{Positive scale or vector of scales used to construct
+Gaussian proposal components around each distinct posterior mode found.}
+
+\item{mode_tol}{Maximum absolute parameter difference for treating two
+optimised modes as duplicates.}
+
+\item{min_eigen}{Minimum eigenvalue used when repairing covariance matrices.}
+
+\item{maxit}{Maximum number of BFGS iterations for each optimisation start.}
+}
 \description{
 No population parameters are estimated. For each cluster, the posterior
 distribution of the random effects is approximated by adaptive importance
-sampling centred at the posterior mode under the true SITAR population model.
+sampling. By default, optimisation is started at the population mean. For
+simulation studies, the realised random effects can optionally be supplied
+and used as an additional optimisation starting point. They are used only to
+construct the importance proposal and do not change the posterior target.
 }

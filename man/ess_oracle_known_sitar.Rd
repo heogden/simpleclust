@@ -9,5 +9,5 @@ ess_oracle_known_sitar(mod)
 \description{
 This is useful for checking whether the adaptive importance sampler is
 adequate. Values close to n_draws are excellent; very small values suggest
-that n_draws or proposal_scale may need increasing.
+that n_draws or the proposal mixture may need improving.
 }

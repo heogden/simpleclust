@@ -91,6 +91,31 @@ log_dmvnorm_chol <- function(x, mean, Sigma, min_eigen = 1e-8) {
 }
 
 
+prepare_mvn_component <- function(mean, Sigma, mode_index, scale,
+                                  min_eigen = 1e-8) {
+    Sigma <- make_posdef(Sigma, min_eigen = min_eigen)
+    R <- chol(Sigma)
+
+    list(
+        mean = as.numeric(mean),
+        Sigma = Sigma,
+        R = R,
+        logdet = 2 * sum(log(diag(R))),
+        mode_index = mode_index,
+        scale = scale
+    )
+}
+
+
+log_dmvnorm_prepared <- function(x, component) {
+    x <- as.numeric(x)
+    z <- forwardsolve(t(component$R), x - component$mean)
+    q <- length(x)
+
+    -0.5 * (q * log(2 * pi) + component$logdet + sum(z^2))
+}
+
+
 log_sum_exp <- function(x) {
     m <- max(x)
 
@@ -185,38 +210,244 @@ cov_from_hessian <- function(H, fallback, min_eigen = 1e-6) {
 }
 
 
-fit_oracle_sitar_posterior_one_c <- function(data_c, spec, n_draws,
-                                             proposal_scale = 1.5,
-                                             min_eigen = 1e-6,
+validate_true_u <- function(true_u) {
+    if (is.null(true_u)) {
+        return(NULL)
+    }
+
+    true_u <- as.data.frame(true_u)
+    required_cols <- c("c", "alpha", "beta", "gamma")
+    missing_cols <- setdiff(required_cols, names(true_u))
+
+    if (length(missing_cols) > 0) {
+        stop(
+            "true_u must contain columns c, alpha, beta and gamma; missing ",
+            paste(missing_cols, collapse = ", ")
+        )
+    }
+
+    if (anyDuplicated(as.character(true_u$c))) {
+        stop("true_u must contain exactly one row per cluster")
+    }
+
+    if (any(!is.finite(as.matrix(true_u[, c("alpha", "beta", "gamma")]))) ) {
+        stop("true_u contains non-finite alpha, beta or gamma values")
+    }
+
+    true_u
+}
+
+
+optimise_oracle_sitar_from_start <- function(start, start_label,
+                                             spec, x_obs, y_obs,
                                              maxit = 500) {
+    opt <- tryCatch(
+        stats::optim(
+            par = as.numeric(start),
+            fn = neg_log_post_oracle_sitar,
+            spec = spec,
+            x_obs = x_obs,
+            y_obs = y_obs,
+            method = "BFGS",
+            hessian = TRUE,
+            control = list(maxit = maxit)
+        ),
+        error = function(e) NULL
+    )
+
+    if (is.null(opt) ||
+        any(!is.finite(opt$par)) ||
+        !is.finite(opt$value)) {
+        return(NULL)
+    }
+
+    list(
+        start = as.numeric(start),
+        start_label = start_label,
+        par = as.numeric(opt$par),
+        hessian = opt$hessian,
+        convergence = opt$convergence,
+        value = opt$value,
+        message = opt$message
+    )
+}
+
+
+deduplicate_oracle_sitar_modes <- function(mode_fits, mode_tol = 1e-3) {
+    if (length(mode_fits) <= 1) {
+        return(mode_fits)
+    }
+
+    ord <- order(vapply(mode_fits, function(x) x$value, numeric(1)))
+    mode_fits <- mode_fits[ord]
+    kept <- list()
+
+    for (fit in mode_fits) {
+        is_duplicate <- any(vapply(
+            kept,
+            function(existing) {
+                max(abs(fit$par - existing$par)) <= mode_tol
+            },
+            logical(1)
+        ))
+
+        if (!is_duplicate) {
+            kept[[length(kept) + 1]] <- fit
+        }
+    }
+
+    kept
+}
+
+
+build_oracle_sitar_proposal_components <- function(mode_fits, spec,
+                                                    proposal_scale,
+                                                    min_eigen = 1e-6) {
+    components <- list()
+
+    for (mode_index in seq_along(mode_fits)) {
+        mode_fit <- mode_fits[[mode_index]]
+        cov_base <- cov_from_hessian(
+            mode_fit$hessian,
+            fallback = spec$Cov_re,
+            min_eigen = min_eigen
+        )
+
+        for (scale in proposal_scale) {
+            components[[length(components) + 1]] <- prepare_mvn_component(
+                mean = mode_fit$par,
+                Sigma = scale^2 * cov_base,
+                mode_index = mode_index,
+                scale = scale,
+                min_eigen = min_eigen
+            )
+        }
+    }
+
+    components
+}
+
+
+sample_oracle_sitar_proposal <- function(n, components, probs = NULL,
+                                         min_eigen = 1e-8) {
+    n_components <- length(components)
+
+    if (is.null(probs)) {
+        probs <- rep(1 / n_components, n_components)
+    }
+
+    component_id <- sample(
+        seq_len(n_components),
+        size = n,
+        replace = TRUE,
+        prob = probs
+    )
+
+    q <- length(components[[1]]$mean)
+    draws <- matrix(NA_real_, nrow = n, ncol = q)
+
+    for (k in seq_len(n_components)) {
+        ind <- which(component_id == k)
+
+        if (length(ind) > 0) {
+            draws[ind, ] <- rmvnorm_chol(
+                n = length(ind),
+                mean = components[[k]]$mean,
+                Sigma = components[[k]]$Sigma,
+                min_eigen = min_eigen
+            )
+        }
+    }
+
+    list(
+        u_draws = draws,
+        component = component_id,
+        probs = probs
+    )
+}
+
+
+log_oracle_sitar_proposal_mixture <- function(u, components, probs) {
+    log_terms <- vapply(
+        seq_along(components),
+        function(k) {
+            log(probs[k]) + log_dmvnorm_prepared(u, components[[k]])
+        },
+        numeric(1)
+    )
+
+    log_sum_exp(log_terms)
+}
+
+
+fit_oracle_sitar_posterior_one_c <- function(
+        data_c,
+        spec,
+        n_draws,
+        proposal_scale = c(0.75, 1, 1.5, 2),
+        true_u_c = NULL,
+        use_true_u_start = FALSE,
+        mode_tol = 1e-3,
+        min_eigen = 1e-6,
+        maxit = 500) {
     x_obs <- data_c$x
     y_obs <- data_c$y
 
-    opt <- stats::optim(
-        par = spec$mean_re,
-        fn = neg_log_post_oracle_sitar,
+    proposal_scale <- as.numeric(proposal_scale)
+
+    if (any(!is.finite(proposal_scale)) || any(proposal_scale <= 0)) {
+        stop("proposal_scale must contain positive finite values")
+    }
+
+    starts <- list(prior_mean = spec$mean_re)
+
+    if (use_true_u_start) {
+        if (is.null(true_u_c)) {
+            stop("use_true_u_start is TRUE but true_u_c is NULL")
+        }
+
+        starts$true_u <- as.numeric(true_u_c)
+    }
+
+    mode_fits <- lapply(
+        names(starts),
+        function(start_label) {
+            optimise_oracle_sitar_from_start(
+                start = starts[[start_label]],
+                start_label = start_label,
+                spec = spec,
+                x_obs = x_obs,
+                y_obs = y_obs,
+                maxit = maxit
+            )
+        }
+    )
+
+    mode_fits <- Filter(Negate(is.null), mode_fits)
+
+    if (length(mode_fits) == 0) {
+        stop("All Oracle-SITAR posterior optimisations failed for cluster ", data_c$c[1])
+    }
+
+    mode_fits <- deduplicate_oracle_sitar_modes(
+        mode_fits,
+        mode_tol = mode_tol
+    )
+
+    proposal_components <- build_oracle_sitar_proposal_components(
+        mode_fits = mode_fits,
         spec = spec,
-        x_obs = x_obs,
-        y_obs = y_obs,
-        method = "BFGS",
-        hessian = TRUE,
-        control = list(maxit = maxit)
-    )
-
-    proposal_mean <- opt$par
-    proposal_cov <- cov_from_hessian(
-        opt$hessian,
-        fallback = spec$Cov_re,
+        proposal_scale = proposal_scale,
         min_eigen = min_eigen
     )
-    proposal_cov <- proposal_scale^2 * proposal_cov
 
-    u_draws <- rmvnorm_chol(
+    prop <- sample_oracle_sitar_proposal(
         n = n_draws,
-        mean = proposal_mean,
-        Sigma = proposal_cov,
+        components = proposal_components,
         min_eigen = min_eigen
     )
+
+    u_draws <- prop$u_draws
 
     logw <- vapply(
         seq_len(nrow(u_draws)),
@@ -230,11 +461,10 @@ fit_oracle_sitar_posterior_one_c <- function(data_c, spec, n_draws,
                 y_obs = y_obs
             )
 
-            logproposal <- log_dmvnorm_chol(
-                u,
-                mean = proposal_mean,
-                Sigma = proposal_cov,
-                min_eigen = min_eigen
+            logproposal <- log_oracle_sitar_proposal_mixture(
+                u = u,
+                components = proposal_components,
+                probs = prop$probs
             )
 
             logtarget - logproposal
@@ -243,16 +473,36 @@ fit_oracle_sitar_posterior_one_c <- function(data_c, spec, n_draws,
     )
 
     weights <- normalise_log_weights(logw)
+    best_mode_index <- which.min(vapply(mode_fits, function(x) x$value, numeric(1)))
+    best_mode <- mode_fits[[best_mode_index]]
+
+    mode_table <- data.frame(
+        mode = seq_along(mode_fits),
+        start_label = vapply(mode_fits, function(x) x$start_label, character(1)),
+        alpha = vapply(mode_fits, function(x) x$par[1], numeric(1)),
+        beta = vapply(mode_fits, function(x) x$par[2], numeric(1)),
+        gamma = vapply(mode_fits, function(x) x$par[3], numeric(1)),
+        log_posterior = -vapply(mode_fits, function(x) x$value, numeric(1)),
+        optim_convergence = vapply(mode_fits, function(x) x$convergence, numeric(1)),
+        stringsAsFactors = FALSE
+    )
 
     list(
         u_draws = u_draws,
         weights = weights,
         ess = 1 / sum(weights^2),
-        posterior_mode = proposal_mean,
-        proposal_cov = proposal_cov,
-        optim_convergence = opt$convergence,
-        optim_value = opt$value,
-        optim_message = opt$message
+        posterior_mode = best_mode$par,
+        posterior_modes = mode_table,
+        n_modes = nrow(mode_table),
+        proposal_scale = proposal_scale,
+        proposal_components = proposal_components,
+        proposal_component = prop$component,
+        proposal_component_probs = prop$probs,
+        true_u_start = if (use_true_u_start) as.numeric(true_u_c) else NULL,
+        true_u_start_used = use_true_u_start,
+        optim_convergence = best_mode$convergence,
+        optim_value = best_mode$value,
+        optim_message = best_mode$message
     )
 }
 
@@ -261,15 +511,39 @@ fit_oracle_sitar_posterior_one_c <- function(data_c, spec, n_draws,
 #'
 #' No population parameters are estimated. For each cluster, the posterior
 #' distribution of the random effects is approximated by adaptive importance
-#' sampling centred at the posterior mode under the true SITAR population model.
+#' sampling. By default, optimisation is started at the population mean. For
+#' simulation studies, the realised random effects can optionally be supplied
+#' and used as an additional optimisation starting point. They are used only to
+#' construct the importance proposal and do not change the posterior target.
+#'
+#' @param data Data frame containing columns `c`, `x` and `y`.
+#' @param oracle_spec True SITAR population model created by
+#'   [make_oracle_sitar_spec()].
+#' @param true_u Optional data frame containing one row per cluster and columns
+#'   `c`, `alpha`, `beta` and `gamma`.
+#' @param use_true_u_start If `TRUE`, use the realised random effects in
+#'   `true_u` as an additional optimisation starting point for each cluster.
+#' @param n_draws Number of adaptive importance-sampling draws per cluster.
+#' @param seed Optional random seed.
+#' @param proposal_scale Positive scale or vector of scales used to construct
+#'   Gaussian proposal components around each distinct posterior mode found.
+#' @param mode_tol Maximum absolute parameter difference for treating two
+#'   optimised modes as duplicates.
+#' @param min_eigen Minimum eigenvalue used when repairing covariance matrices.
+#' @param maxit Maximum number of BFGS iterations for each optimisation start.
 #'
 #' @export
-fit_mod_oracle_known_sitar <- function(data, oracle_spec,
-                                       n_draws = 5000,
-                                       seed = NULL,
-                                       proposal_scale = 1.5,
-                                       min_eigen = 1e-6,
-                                       maxit = 500) {
+fit_mod_oracle_known_sitar <- function(
+        data,
+        oracle_spec,
+        true_u = NULL,
+        use_true_u_start = FALSE,
+        n_draws = 5000,
+        seed = NULL,
+        proposal_scale = c(0.75, 1, 1.5, 2),
+        mode_tol = 1e-3,
+        min_eigen = 1e-6,
+        maxit = 500) {
     if (is.null(oracle_spec)) {
         stop("oracle_spec is NULL; this method is only available when the true SITAR process is known")
     }
@@ -287,6 +561,27 @@ fit_mod_oracle_known_sitar <- function(data, oracle_spec,
     }
 
     n_draws <- as.integer(n_draws)
+    true_u <- validate_true_u(true_u)
+
+    if (use_true_u_start && is.null(true_u)) {
+        stop("use_true_u_start is TRUE, so true_u must be supplied")
+    }
+
+    clusters <- unique(data$c)
+
+    if (use_true_u_start) {
+        missing_clusters <- setdiff(
+            as.character(clusters),
+            as.character(true_u$c)
+        )
+
+        if (length(missing_clusters) > 0) {
+            stop(
+                "true_u is missing clusters: ",
+                paste(missing_clusters, collapse = ", ")
+            )
+        }
+    }
 
     if (!is.null(seed)) {
         old_seed <- if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
@@ -308,22 +603,38 @@ fit_mod_oracle_known_sitar <- function(data, oracle_spec,
         set.seed(seed)
     }
 
-    clusters <- unique(data$c)
     posterior_list <- vector("list", length(clusters))
     names(posterior_list) <- as.character(clusters)
 
     for (cc in clusters) {
+        cc_chr <- as.character(cc)
+
         data_c <- data[
-            as.character(data$c) == as.character(cc),
+            as.character(data$c) == cc_chr,
             ,
             drop = FALSE
         ]
 
-        posterior_list[[as.character(cc)]] <- fit_oracle_sitar_posterior_one_c(
+        true_u_c <- NULL
+
+        if (use_true_u_start) {
+            true_u_row <- true_u[
+                as.character(true_u$c) == cc_chr,
+                c("alpha", "beta", "gamma"),
+                drop = FALSE
+            ]
+
+            true_u_c <- as.numeric(unlist(true_u_row[1, ], use.names = FALSE))
+        }
+
+        posterior_list[[cc_chr]] <- fit_oracle_sitar_posterior_one_c(
             data_c = data_c,
             spec = oracle_spec,
             n_draws = n_draws,
             proposal_scale = proposal_scale,
+            true_u_c = true_u_c,
+            use_true_u_start = use_true_u_start,
+            mode_tol = mode_tol,
             min_eigen = min_eigen,
             maxit = maxit
         )
@@ -333,8 +644,11 @@ fit_mod_oracle_known_sitar <- function(data, oracle_spec,
         list(
             data = data,
             oracle_spec = oracle_spec,
+            true_u = true_u,
+            use_true_u_start = use_true_u_start,
             n_draws = n_draws,
             proposal_scale = proposal_scale,
+            mode_tol = mode_tol,
             min_eigen = min_eigen,
             maxit = maxit,
             posteriors = posterior_list
@@ -473,7 +787,7 @@ predict_eta_oracle_known_sitar <- function(mod, c, x,
 #'
 #' This is useful for checking whether the adaptive importance sampler is
 #' adequate. Values close to n_draws are excellent; very small values suggest
-#' that n_draws or proposal_scale may need increasing.
+#' that n_draws or the proposal mixture may need improving.
 #'
 #' @export
 ess_oracle_known_sitar <- function(mod) {
@@ -483,6 +797,16 @@ ess_oracle_known_sitar <- function(mod) {
             mod$posteriors,
             function(post) post$ess,
             numeric(1)
+        ),
+        n_modes = vapply(
+            mod$posteriors,
+            function(post) post$n_modes,
+            integer(1)
+        ),
+        true_u_start_used = vapply(
+            mod$posteriors,
+            function(post) post$true_u_start_used,
+            logical(1)
         ),
         optim_convergence = vapply(
             mod$posteriors,

@@ -388,6 +388,7 @@ fit_oracle_sitar_posterior_one_c <- function(
         true_u_c = NULL,
         use_true_u_start = FALSE,
         mode_tol = 1e-3,
+        mode_logpost_drop = 30,
         min_eigen = 1e-6,
         maxit = 500) {
     x_obs <- data_c$x
@@ -397,6 +398,13 @@ fit_oracle_sitar_posterior_one_c <- function(
 
     if (any(!is.finite(proposal_scale)) || any(proposal_scale <= 0)) {
         stop("proposal_scale must contain positive finite values")
+    }
+
+    if (!is.numeric(mode_logpost_drop) ||
+        length(mode_logpost_drop) != 1 ||
+        !is.finite(mode_logpost_drop) ||
+        mode_logpost_drop < 0) {
+        stop("mode_logpost_drop must be a non-negative finite scalar")
     }
 
     starts <- list(prior_mean = spec$mean_re)
@@ -434,8 +442,18 @@ fit_oracle_sitar_posterior_one_c <- function(
         mode_tol = mode_tol
     )
 
+    mode_logpost <- -vapply(mode_fits, function(x) x$value, numeric(1))
+    best_logpost <- max(mode_logpost)
+    logpost_gap <- best_logpost - mode_logpost
+    retain_mode <- logpost_gap <= mode_logpost_drop
+
+    ## Only modes with posterior height reasonably close to the best mode are
+    ## used to construct the importance proposal. All modes remain recorded in
+    ## posterior_modes for diagnostics.
+    proposal_mode_fits <- mode_fits[retain_mode]
+
     proposal_components <- build_oracle_sitar_proposal_components(
-        mode_fits = mode_fits,
+        mode_fits = proposal_mode_fits,
         spec = spec,
         proposal_scale = proposal_scale,
         min_eigen = min_eigen
@@ -473,7 +491,7 @@ fit_oracle_sitar_posterior_one_c <- function(
     )
 
     weights <- normalise_log_weights(logw)
-    best_mode_index <- which.min(vapply(mode_fits, function(x) x$value, numeric(1)))
+    best_mode_index <- which.max(mode_logpost)
     best_mode <- mode_fits[[best_mode_index]]
 
     mode_table <- data.frame(
@@ -482,7 +500,9 @@ fit_oracle_sitar_posterior_one_c <- function(
         alpha = vapply(mode_fits, function(x) x$par[1], numeric(1)),
         beta = vapply(mode_fits, function(x) x$par[2], numeric(1)),
         gamma = vapply(mode_fits, function(x) x$par[3], numeric(1)),
-        log_posterior = -vapply(mode_fits, function(x) x$value, numeric(1)),
+        log_posterior = mode_logpost,
+        logpost_gap = logpost_gap,
+        retained_in_proposal = retain_mode,
         optim_convergence = vapply(mode_fits, function(x) x$convergence, numeric(1)),
         stringsAsFactors = FALSE
     )
@@ -493,8 +513,10 @@ fit_oracle_sitar_posterior_one_c <- function(
         ess = 1 / sum(weights^2),
         posterior_mode = best_mode$par,
         posterior_modes = mode_table,
-        n_modes = nrow(mode_table),
+        n_modes = sum(retain_mode),
+        n_modes_found = nrow(mode_table),
         proposal_scale = proposal_scale,
+        mode_logpost_drop = mode_logpost_drop,
         proposal_components = proposal_components,
         proposal_component = prop$component,
         proposal_component_probs = prop$probs,
@@ -529,6 +551,9 @@ fit_oracle_sitar_posterior_one_c <- function(
 #'   Gaussian proposal components around each distinct posterior mode found.
 #' @param mode_tol Maximum absolute parameter difference for treating two
 #'   optimised modes as duplicates.
+#' @param mode_logpost_drop Retain an optimised mode in the importance proposal
+#'   only if its log posterior is within this many units of the best mode.
+#'   All optimised modes are still stored for diagnostics.
 #' @param min_eigen Minimum eigenvalue used when repairing covariance matrices.
 #' @param maxit Maximum number of BFGS iterations for each optimisation start.
 #'
@@ -542,6 +567,7 @@ fit_mod_oracle_known_sitar <- function(
         seed = NULL,
         proposal_scale = c(0.75, 1, 1.5, 2),
         mode_tol = 1e-3,
+        mode_logpost_drop = 30,
         min_eigen = 1e-6,
         maxit = 500) {
     if (is.null(oracle_spec)) {
@@ -635,6 +661,7 @@ fit_mod_oracle_known_sitar <- function(
             true_u_c = true_u_c,
             use_true_u_start = use_true_u_start,
             mode_tol = mode_tol,
+            mode_logpost_drop = mode_logpost_drop,
             min_eigen = min_eigen,
             maxit = maxit
         )
@@ -649,6 +676,7 @@ fit_mod_oracle_known_sitar <- function(
             n_draws = n_draws,
             proposal_scale = proposal_scale,
             mode_tol = mode_tol,
+            mode_logpost_drop = mode_logpost_drop,
             min_eigen = min_eigen,
             maxit = maxit,
             posteriors = posterior_list
@@ -801,6 +829,11 @@ ess_oracle_known_sitar <- function(mod) {
         n_modes = vapply(
             mod$posteriors,
             function(post) post$n_modes,
+            integer(1)
+        ),
+        n_modes_found = vapply(
+            mod$posteriors,
+            function(post) post$n_modes_found,
             integer(1)
         ),
         true_u_start_used = vapply(

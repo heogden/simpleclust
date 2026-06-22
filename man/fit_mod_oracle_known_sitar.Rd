@@ -13,6 +13,7 @@ fit_mod_oracle_known_sitar(
   seed = NULL,
   proposal_scale = c(0.75, 1, 1.5, 2),
   mode_tol = 0.001,
+  mode_logpost_drop = 30,
   min_eigen = 1e-06,
   maxit = 500
 )
@@ -38,6 +39,10 @@ Gaussian proposal components around each distinct posterior mode found.}
 
 \item{mode_tol}{Maximum absolute parameter difference for treating two
 optimised modes as duplicates.}
+
+\item{mode_logpost_drop}{Retain an optimised mode in the importance proposal
+only if its log posterior is within this many units of the best mode.
+All optimised modes are still stored for diagnostics.}
 
 \item{min_eigen}{Minimum eigenvalue used when repairing covariance matrices.}
 

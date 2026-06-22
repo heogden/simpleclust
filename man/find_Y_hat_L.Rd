@@ -2,16 +2,12 @@
 % Please edit documentation in R/bayesFPCA.R
 \name{find_Y_hat_L}
 \alias{find_Y_hat_L}
-\title{modified from bayesFPCA:::fpc_orthgn
-to instead predict using only the first L PCs
-remove contribution E_q_sigsq_eps from sd_vec_i,
-to give CI for mean trajectory, not for observations}
+\title{Construct predictions using only the first L components}
 \usage{
 find_Y_hat_L(mod, L, level = 0.95)
 }
 \description{
-modified from bayesFPCA:::fpc_orthgn
-to instead predict using only the first L PCs
-remove contribution E_q_sigsq_eps from sd_vec_i,
-to give CI for mean trajectory, not for observations
+Modified from bayesFPCA:::fpc_orthgn. The observation-error
+contribution is excluded from the variance, so intervals are for
+the latent mean trajectory rather than for future observations.
 }

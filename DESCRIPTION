@@ -16,20 +16,22 @@ Imports:
     adastrumm,
     akima,
     bayesFPCA,
+    dplyr,
     face,
     fdapace,
-    gammit,
     lme4,
-    merTools,
     mgcv,
-    sitar
+    mvnfast,
+    nlme,
+    refund,
+    sitar,
+    tibble
 Remotes:
     heogden/adastrumm,
     hruffieux/bayesFPCA,
     m-clark/gammit
 Suggests: 
+    gammit,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
-Depends: 
-    refund
 Config/roxygen2/version: 8.0.0

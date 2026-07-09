@@ -7,7 +7,7 @@
 predict_eta_oracle_known_sitar(mod, c, x, interval = FALSE, level = 0.95)
 }
 \description{
-The point prediction is E{mu_c(x) | y_c, x_c} under the true SITAR
+The point prediction is E(mu_c(x) | y_c, x_c) under the true SITAR
 population model, approximated by adaptive importance sampling over the
 random effects. Intervals, when requested, are posterior quantile intervals
 for the latent trajectory mu_c(x), not intervals for a future noisy

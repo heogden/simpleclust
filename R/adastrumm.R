@@ -1,13 +1,13 @@
 #' @export
 fit_mod_adastrumm <- function(data, nbasis = 10) {
-    adastrumm:::fit_adastrumm(data, nbasis)
+    adastrumm::fit_adastrumm(data, nbasis)
 }
 
 #' @export
 predict_eta_adastrumm <- function(mod, c, x, interval = FALSE,
                               level = 0.95, samples = NULL,
                               n_samples = 1000) {
-    adastrumm:::predict_adastrumm(mod, newdata = list(c = c, x = x),
+    adastrumm::predict_adastrumm(mod, newdata = list(c = c, x = x),
                           interval = interval, level = level,
                           samples = samples, n_samples = n_samples)
 }
@@ -68,4 +68,3 @@ get_GP_adastrumm <- function(mod, x) {
          Empirical = GP_emp,
          EmpiricalCorrected = GP_emp_corrected)
 }
-

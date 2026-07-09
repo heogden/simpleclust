@@ -755,7 +755,7 @@ posterior_oracle_known_sitar_one_c <- function(mod, c_value, x,
 
 #' Predict individual trajectories under the known-SITAR oracle
 #'
-#' The point prediction is E{mu_c(x) | y_c, x_c} under the true SITAR
+#' The point prediction is E(mu_c(x) | y_c, x_c) under the true SITAR
 #' population model, approximated by adaptive importance sampling over the
 #' random effects. Intervals, when requested, are posterior quantile intervals
 #' for the latent trajectory mu_c(x), not intervals for a future noisy

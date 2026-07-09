@@ -12,7 +12,7 @@ fit_mod_lmer <- function(data, random_slope = FALSE) {
 
 #' @export
 predict_eta_lmer <- function(mod, c, x, interval = FALSE, level = 0.95, n_samples = 1000) {
-    est <- as.numeric(lme4:::predict.merMod(mod, newdata = data.frame(c = c, x = x)))
+    est <- as.numeric(stats::predict(mod, newdata = data.frame(c = c, x = x)))
     
     if(interval) {
         ## This seems to ocassionally crash R, so switching off for now

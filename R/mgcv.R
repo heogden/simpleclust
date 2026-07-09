@@ -15,7 +15,7 @@ fit_mod_mgcv <- function(data, nbasis  = 10, bam = FALSE, discrete = FALSE) {
 predict_eta_mgcv <- function(mod, c, x, interval = FALSE,
                              level = 0.95, samples = NULL,
                              n_samples = 1000) {
-    pred <- mgcv:::predict.gam(mod, newdata = list(c = c, x = x), se.fit = interval)
+    pred <- mgcv::predict.gam(mod, newdata = list(c = c, x = x), se.fit = interval)
     if(interval) {
         alpha <- (1-level)/2
         h <- qnorm(1-alpha)

@@ -1,10 +1,14 @@
 Package: simpleclust
 Title: Fit Models to Simple Clustered Data
-Version: 0.0.0.9000
+Version: 0.1.0
 Authors@R: 
     person("Helen", "Ogden", , "heogden12@gmail.com", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0001-7204-9776"))
-Description: What the package does (one paragraph).
+Description: Provides lightweight wrappers for fitting several approaches to
+    simple clustered data sets with one covariate and one response. The package
+    was written to support simulation studies comparing methods for clustered
+    and longitudinal data, including AdaStruMM examples, and is not intended as
+    a general-purpose modelling package.
 License: GPL-3
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
@@ -14,11 +18,15 @@ Imports:
     bayesFPCA,
     face,
     fdapace,
-    gammit, 
+    gammit,
     lme4,
     merTools,
     mgcv,
     sitar
+Remotes:
+    heogden/adastrumm,
+    hruffieux/bayesFPCA,
+    m-clark/gammit
 Suggests: 
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
